@@ -1,0 +1,19 @@
+# Item budgets per run. Cost is estimated from config/actors.yml before every run, and every run is
+# hard-capped with Apify's maxTotalChargeUsd (= MAX_RUN_COST_USD).
+#
+# Rough daily cost (one daily run per source + reobserve):
+#   tiny      ≈ $0.15/day  (≈ $4.6/month, fits the Apify free plan's monthly credit)
+#   standard  ≈ $1.20/day
+profiles:
+  fixture:            # tiny dev run used to build sample_data/
+    reddit:   {posts: 20,   comments: 40,   comments_per_post: 4}
+    tiktok:   {videos: 30,  comments: 30,   comments_per_video: 2, search_variants: 0, reobserve_videos: 10}
+  tiny:
+    reddit:   {posts: 60,   comments: 100,  comments_per_post: 4}
+    tiktok:   {videos: 200, comments: 200,  comments_per_video: 2, search_variants: 0, reobserve_videos: 50}
+  standard:
+    reddit:   {posts: 300,  comments: 1500, comments_per_post: 10}
+    tiktok:   {videos: 1000, comments: 2000, comments_per_video: 5, search_variants: 2, reobserve_videos: 200}
+  backfill:           # one-off historical load, split across event windows
+    reddit:   {posts: 2000, comments: 5000, comments_per_post: 10}
+    tiktok:   {videos: 1500, comments: 3000, comments_per_video: 5, search_variants: 2, reobserve_videos: 0}

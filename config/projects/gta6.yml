@@ -1,0 +1,34 @@
+# launch-pulse project config: GTA VI (flagship case).
+# To track your own launch, copy this file and point PROJECT_CONFIG at it.
+project_id: gta6
+display_name: Grand Theft Auto VI
+launch_date: 2026-11-19
+region: US
+
+reddit:
+  # Site-wide keyword searches (posts).
+  searches:
+    - "GTA 6"
+    - "GTA VI"
+    - "Grand Theft Auto VI"
+  # Communities read as "new" listings. Keep these on-topic: every post in them is ingested.
+  subreddits:
+    - GTA6
+    - GTA
+  daily_lookback: "2 days"
+
+tiktok:
+  searches:
+    - "gta 6"
+    - "gta 6 gameplay"
+    - "gta 6 review"
+    - "gta 6 bugs"
+    - "gta 6 graphics"
+    - "gta 6 performance"
+    - "gta 6 price"
+    - "gta 6 lucia"
+  hashtags:
+    - gta6
+    - gtavi
+    - gta6gameplay
+  daily_posted_within_days: 7   # TikTok accepts 1, 7, 30, 90 or 180

@@ -44,5 +44,8 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["launch_pulse", "tests"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

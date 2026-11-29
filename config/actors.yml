@@ -1,0 +1,19 @@
+# Apify Actors and their pay-per-event prices (USD), used for pre-run cost estimates.
+# Prices verified against the Apify Store on 2026-11-29. Check the Actor pages if a run's cost looks off.
+actors:
+  reddit:
+    actor_id: nextgensda/reddit-scraper
+    memory_mbytes: 1024
+    timeout_secs: 3600
+    prices:
+      start: 0.001        # "apify-actor-start", charged per GB of run memory
+      post: 0.001
+      comment: 0.0004
+  tiktok:
+    actor_id: nextgensda/tiktok-scraper
+    memory_mbytes: 256
+    timeout_secs: 3600
+    prices:
+      start: 0.001
+      video: 0.00018
+      comment: 0.00006

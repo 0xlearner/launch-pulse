@@ -3,28 +3,86 @@
 from __future__ import annotations
 
 import argparse
+import datetime as dt
+import logging
 import sys
+from pathlib import Path
 
 from launch_pulse import __version__
+from launch_pulse.config import SOURCES, load_project
+from launch_pulse.inputs import MODES, Window
+
+
+def _window(value: str) -> tuple[dt.date, dt.date]:
+    try:
+        start, end = value.split(":")
+        return dt.date.fromisoformat(start), dt.date.fromisoformat(end)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected START:END as YYYY-MM-DD:YYYY-MM-DD") from exc
+
+
+def _sources(value: str) -> list[str]:
+    items = [v.strip() for v in value.split(",") if v.strip()]
+    bad = [v for v in items if v not in SOURCES]
+    if bad or not items:
+        raise argparse.ArgumentTypeError(f"sources must be a comma list of {', '.join(SOURCES)}")
+    return items
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="launch-pulse", description=__doc__)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument("--env-file", type=Path, default=None, help="Path to a .env file")
     sub = parser.add_subparsers(dest="command", required=True)
 
     ingest = sub.add_parser("ingest", help="Run Apify Actors and land raw data")
-    ingest.add_argument("--mode", choices=["daily", "reobserve", "backfill", "fixture"], default="daily")
-    ingest.add_argument("--sources", default="reddit,tiktok", help="Comma-separated: reddit,tiktok")
+    ingest.add_argument("--mode", choices=MODES, default="daily")
+    ingest.add_argument("--sources", type=_sources, default=list(SOURCES), help="Comma list: reddit,tiktok")
     ingest.add_argument("--dry-run", action="store_true", help="Print inputs + cost estimate; no Apify calls")
+    ingest.add_argument("--window", type=_window, help="Backfill window START:END (YYYY-MM-DD:YYYY-MM-DD)")
+    ingest.add_argument("--query", action="append", default=[], help="Backfill search query (repeatable)")
+    ingest.add_argument("--allow-empty", action="store_true", help="Don't fail when an Actor returns 0 rows")
+
+    sub.add_parser("check-storage", help="Verify the configured storage end to end")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+
+    from launch_pulse.log import setup_logging
+    from launch_pulse.pipeline import ingest, upload_log
+    from launch_pulse.settings import Settings
+    from launch_pulse.storage import from_settings
+
+    settings = Settings.from_env(args.env_file)
+    buffer = setup_logging("ingestion", settings.pipeline_run_id)
+    log = logging.getLogger("launch_pulse.cli")
+
     if args.command == "ingest":
-        print(f"ingest mode={args.mode} sources={args.sources} dry_run={args.dry_run}: not implemented yet")
-        return 2
+        if args.mode == "backfill" and not args.window:
+            raise SystemExit("--mode backfill requires --window START:END")
+        window = Window(args.window[0], args.window[1], tuple(args.query)) if args.window else None
+        code = ingest(
+            settings,
+            args.mode,
+            args.sources,
+            dry_run=args.dry_run,
+            window=window,
+            allow_empty=args.allow_empty,
+        )
+        if not args.dry_run:
+            try:
+                project_id = load_project(settings.project_config).project_id
+                upload_log(from_settings(settings), settings, project_id, buffer.lines)
+            except Exception:
+                log.exception("failed to upload run log")
+                code = code or 1
+        return code
+    if args.command == "check-storage":
+        from launch_pulse.healthcheck import check_storage
+
+        return 0 if check_storage(settings, from_settings(settings)) else 1
     return 1
 
 
