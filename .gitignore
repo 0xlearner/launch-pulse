@@ -1,0 +1,35 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+
+# data & state (raw data lives in R2 or ./data, never in git)
+data/
+logs/
+*.duckdb
+*.duckdb.wal
+
+# dbt
+transform/target/
+transform/dbt_packages/
+transform/logs/
+transform/.user.yml
+
+# evidence
+dashboard/node_modules/
+dashboard/.evidence/
+dashboard/build/
+
+# os/editor
+.DS_Store
+.idea/
+.vscode/
