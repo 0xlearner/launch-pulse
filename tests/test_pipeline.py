@@ -45,7 +45,8 @@ def test_ingest_writes_raw_partitions_and_manifests(settings):
     assert [m.name for m in manifests] == ["reddit-daily-run1.json", "tiktok-daily-run2.json"]
     m = json.loads(manifests[0].read_text())
     assert m["status"] == "succeeded" and m["rows_by_entity"] == {"comment": 2, "post": 1}
-    assert m["actual_cost_usd"] == 0.01 and m["estimated_cost_usd"] > 0
+    assert m["platform_usage_usd"] == 0.01 and m["estimated_cost_usd"] > 0
+    assert m["charged_cost_usd"] == 2 * 0.001  # FakeGateway charges 2 post events
 
 
 def test_failed_run_writes_failed_manifest_and_nonzero_exit(settings):
@@ -126,3 +127,11 @@ def test_check_storage_local(settings):
     storage = LocalStorage(settings.local_data_dir)
     assert check_storage(settings, storage) is True
     assert not list(settings.local_data_dir.glob("_healthcheck/*.parquet"))
+
+
+def test_charged_cost_maps_start_event_and_flags_unknown_events():
+    from launch_pulse.manifest import charged_cost
+
+    prices = {"start": 0.001, "video": 0.00018, "comment": 0.00006}
+    assert charged_cost({"apify-actor-start": 1, "video": 30, "comment": 30, "sound": 0}, prices) == 0.0082
+    assert charged_cost({"mystery": 1}, prices) is None

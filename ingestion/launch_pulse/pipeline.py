@@ -6,6 +6,7 @@ import datetime as dt
 import json
 import logging
 import os
+import shlex
 import shutil
 import subprocess
 from typing import Any
@@ -37,22 +38,29 @@ REOBSERVE_LOOKBACK_DAYS = 8
 def resolve_apify_token(s: Settings) -> str | None:
     """APIFY_TOKEN wins. Otherwise (local dev) ask the Apify CLI, which keeps its login in the OS keyring.
 
-    The token is never logged or written anywhere.
+    `APIFY_CLI` picks the CLI command (default `apify`; e.g. `npx -y apify-cli@latest`). The CLI must
+    support `auth token` (apify-cli >= 1.14). The token is never logged or written anywhere.
     """
     if s.apify_token:
         return s.apify_token
-    if os.getenv("CI") or not shutil.which("apify"):
+    cmd = shlex.split(os.getenv("APIFY_CLI") or "apify")
+    if os.getenv("CI") or not cmd or not shutil.which(cmd[0]):
         return None
+    proc = None
     try:
-        out = subprocess.run(
-            ["apify", "auth", "token"], capture_output=True, text=True, timeout=30, check=True
-        ).stdout.strip()
-    except (subprocess.SubprocessError, OSError):
-        log.warning("could not read the Apify token from the Apify CLI")
+        proc = subprocess.run([*cmd, "auth", "token"], capture_output=True, text=True, timeout=120)
+    except (subprocess.SubprocessError, OSError) as exc:
+        log.warning("could not run the Apify CLI", extra={"cli": cmd, "error": type(exc).__name__})
         return None
-    if out:
-        log.info("using Apify token from the Apify CLI login")
-    return out or None
+    token = proc.stdout.strip() if proc.returncode == 0 else ""
+    if not token:
+        last = (proc.stderr.strip().splitlines() or [""])[-1]
+        log.warning(
+            "Apify CLI gave no token", extra={"cli": cmd, "rc": proc.returncode, "stderr": last[:200]}
+        )
+        return None
+    log.info("using Apify token from the Apify CLI login", extra={"cli": cmd})
+    return token
 
 
 def select_reobserve_urls(s: Settings, storage: Storage, project_id: str, limit: int) -> list[str]:
@@ -126,6 +134,7 @@ def _run_source(
         input_hash=ihash,
         estimate=est,
         max_run_cost_usd=s.max_run_cost_usd,
+        prices=spec.prices,
     )
     run = None
     try:

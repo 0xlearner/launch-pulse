@@ -34,6 +34,15 @@ class ActorGateway(Protocol):
     def iter_items(self, dataset_id: str) -> Iterator[dict[str, Any]]: ...
 
 
+# Apify rejects a maxTotalChargeUsd below this. Our own, lower MAX_RUN_COST_USD is enforced before the
+# run (worst-case estimate) and by maxItems in the input; the platform cap is the backstop.
+APIFY_MIN_CHARGE_CAP_USD = 0.50
+
+
+def platform_charge_cap(max_run_cost_usd: float) -> float:
+    return max(APIFY_MIN_CHARGE_CAP_USD, max_run_cost_usd)
+
+
 def _enum_str(value: Any) -> str:
     return str(getattr(value, "value", value))
 
@@ -49,7 +58,7 @@ class ApifyGateway:
             run_input=run_input,
             memory_mbytes=spec.memory_mbytes,
             run_timeout=dt.timedelta(seconds=spec.timeout_secs),
-            max_total_charge_usd=Decimal(str(max_total_charge_usd)),
+            max_total_charge_usd=Decimal(str(platform_charge_cap(max_total_charge_usd))),
             logger=None,
         )
         if run is None:

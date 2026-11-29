@@ -74,3 +74,10 @@ def test_reddit_estimate_worst_case_math(project, tiny, actors):
     assert est.breakdown["post"] == pytest.approx(60 * 0.001)
     assert est.breakdown["comment"] == pytest.approx(100 * 0.0004)
     assert est.breakdown["start"] == pytest.approx(0.001)
+
+
+def test_platform_charge_cap_respects_apify_minimum():
+    from launch_pulse.runner import platform_charge_cap
+
+    assert platform_charge_cap(0.25) == 0.50
+    assert platform_charge_cap(3.0) == 3.0

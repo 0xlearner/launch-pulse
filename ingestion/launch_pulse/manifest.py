@@ -20,6 +20,23 @@ def manifest_key(project_id: str, pipeline_run_id: str, source: str, mode: str, 
     return f"_manifests/project={project_id}/pipeline_run_id={pipeline_run_id}/{source}-{mode}-{run_id}.json"
 
 
+_EVENT_ALIASES = {"apify-actor-start": "start"}
+
+
+def charged_cost(counts: dict[str, int], prices: dict[str, float]) -> float | None:
+    """Pay-per-event charge from the run's charged event counts and the list prices in actors.yml."""
+    total, unknown = 0.0, []
+    for event, n in counts.items():
+        if not n:
+            continue
+        price = prices.get(_EVENT_ALIASES.get(event, event))
+        if price is None:
+            unknown.append(event)
+            continue
+        total += n * price
+    return None if unknown else round(total, 6)
+
+
 def build(
     *,
     project_id: str,
@@ -36,6 +53,7 @@ def build(
     run: RunResult | None = None,
     rows_by_entity: dict[str, int] | None = None,
     files: list[dict[str, Any]] | None = None,
+    prices: dict[str, float] | None = None,
     error: str | None = None,
 ) -> dict[str, Any]:
     rows_by_entity = rows_by_entity or {}
@@ -60,7 +78,9 @@ def build(
         "estimated_cost_usd": estimate.total_usd,
         "estimated_cost_breakdown": estimate.breakdown,
         "max_run_cost_usd": max_run_cost_usd,
-        "actual_cost_usd": run.usage_total_usd if run else None,
+        # What the Actor charged (pay-per-event: charged events × list price) vs. Apify compute usage.
+        "charged_cost_usd": charged_cost(run.charged_event_counts, prices or {}) if run else None,
+        "platform_usage_usd": run.usage_total_usd if run else None,
         "input_hash": input_hash,
         "input": run_input,
         "files": files or [],
