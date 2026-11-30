@@ -31,3 +31,12 @@ sources:
         description: One row per TikTok video per Actor run. Repeat observations of one video track engagement over time.
       - name: comment
         description: One row per TikTok comment per Actor run.
+
+  - name: raw_ops
+    description: Ingestion-layer observability records written next to the raw data.
+    tables:
+      - name: manifests
+        description: One JSON manifest per Actor run (status, rows, estimated vs charged cost, input, labels).
+        meta:
+          external_location: >-
+            read_json_objects('{{ env_var("LP_RAW_ROOT", "sample_data") }}/_manifests/project={{ env_var("LP_PROJECT_ID", "gta6") }}/*/*.json')

@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: stg_ops__ingestion_runs
+    description: >
+      One row per Apify Actor run from the ingestion manifests (latest manifest per run). Status, rows,
+      estimated vs charged cost, compute usage, duration, and how the run sampled data (step, sort mode).
+    columns:
+      - name: apify_run_id
+        data_tests: [unique, not_null]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments: {values: [succeeded, partial, empty, failed]}
+      - name: sort_mode
+        description: "TikTok `sortBy` or Reddit `searchSort` of the run, i.e. how it sampled content."
