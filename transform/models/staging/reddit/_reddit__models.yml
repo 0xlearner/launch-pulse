@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: stg_reddit__posts
+    description: >
+      One row per Reddit post: the latest observation across all Actor runs. Typed and renamed from
+      the raw JSON. Author pseudonymised with hash_pii.
+    columns:
+      - name: post_id
+        description: Reddit base36 post id.
+        data_tests: [unique, not_null]
+      - name: content_id
+        description: Cross-platform key `reddit:<post_id>`.
+        data_tests: [unique, not_null]
+      - name: subreddit
+        data_tests: [not_null]
+      - name: author_id
+        description: Salted pseudonym of the author (null for deleted accounts).
+      - name: score
+        data_tests: [not_null]
+      - name: upvote_ratio
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments: {min_value: 0, max_value: 1}
+      - name: created_at
+        description: Post creation time (UTC).
+        data_tests: [not_null, not_future_dated]
+      - name: discovered_via
+        description: Listing or search that surfaced the post, e.g. `r/GTA6` or `posts "GTA 6"`.
+      - name: observation_count
+        description: How many Actor runs delivered this post.
+      - name: apify_run_id
+        description: Apify run of the latest observation (lineage).
+        data_tests: [not_null]
+
+  - name: stg_reddit__comments
+    description: One row per Reddit comment (latest observation). Author pseudonymised.
+    columns:
+      - name: comment_id
+        data_tests: [unique, not_null]
+      - name: content_id
+        data_tests: [unique, not_null]
+      - name: post_id
+        description: Post the comment belongs to (it may not itself be in stg_reddit__posts).
+        data_tests: [not_null]
+      - name: depth
+        description: 0 = top-level comment.
+      - name: created_at
+        data_tests: [not_null, not_future_dated]
+      - name: apify_run_id
+        data_tests: [not_null]

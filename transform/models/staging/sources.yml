@@ -1,0 +1,33 @@
+version: 2
+
+# Raw items landed by the ingestion layer: one zstd Parquet file per Actor run and entity, Hive-partitioned
+#   {LP_RAW_ROOT}/raw/project=…/source=…/entity=…/ingest_date=…/run_id=…/part-0.parquet
+# LP_RAW_ROOT is a path relative to the directory dbt runs in (repo root via `make`), an absolute path,
+# or r2://<bucket> with DBT_TARGET=r2. It defaults to the committed sample_data/.
+
+sources:
+  - name: raw_reddit
+    description: Reddit posts and comments from nextgensda/reddit-scraper.
+    meta:
+      external_location: >-
+        read_parquet('{{ env_var("LP_RAW_ROOT", "sample_data") }}/raw/project={{ env_var("LP_PROJECT_ID", "gta6") }}/source=reddit/entity={name}/*/*/*.parquet',
+        hive_partitioning = true, union_by_name = true)
+    loaded_at_field: _ingested_at
+    tables:
+      - name: post
+        description: One row per Reddit post per Actor run (the same post can arrive in several runs).
+      - name: comment
+        description: One row per Reddit comment per Actor run.
+
+  - name: raw_tiktok
+    description: TikTok videos and comments from nextgensda/tiktok-scraper.
+    meta:
+      external_location: >-
+        read_parquet('{{ env_var("LP_RAW_ROOT", "sample_data") }}/raw/project={{ env_var("LP_PROJECT_ID", "gta6") }}/source=tiktok/entity={name}/*/*/*.parquet',
+        hive_partitioning = true, union_by_name = true)
+    loaded_at_field: _ingested_at
+    tables:
+      - name: video
+        description: One row per TikTok video per Actor run. Repeat observations of one video track engagement over time.
+      - name: comment
+        description: One row per TikTok comment per Actor run.

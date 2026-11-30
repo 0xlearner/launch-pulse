@@ -1,0 +1,23 @@
+# Targets: `local` (raw from a local dir) and `r2` (raw from Cloudflare R2). Select with DBT_TARGET.
+# Run dbt from the repo root (`make transform`): relative paths here and in sources.yml are resolved from there.
+launch_pulse:
+  target: "{{ env_var('DBT_TARGET', 'local') }}"
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('LP_DUCKDB_PATH', 'transform/target/launch_pulse.duckdb') }}"
+      threads: 4
+      settings:
+        TimeZone: UTC   # day buckets must not depend on the machine running dbt
+    r2:
+      type: duckdb
+      path: "{{ env_var('LP_DUCKDB_PATH', 'transform/target/launch_pulse.duckdb') }}"
+      threads: 4
+      settings:
+        TimeZone: UTC   # day buckets must not depend on the machine running dbt
+      extensions: [httpfs]
+      secrets:
+        - type: r2
+          key_id: "{{ env_var('R2_ACCESS_KEY_ID', '') }}"
+          secret: "{{ env_var('R2_SECRET_ACCESS_KEY', '') }}"
+          account_id: "{{ env_var('R2_ACCOUNT_ID', '') }}"

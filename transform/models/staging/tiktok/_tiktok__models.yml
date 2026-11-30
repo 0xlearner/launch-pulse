@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: stg_tiktok__videos
+    description: One row per TikTok video (latest observation), typed from the raw JSON. Author pseudonymised.
+    columns:
+      - name: video_id
+        data_tests: [unique, not_null]
+      - name: content_id
+        data_tests: [unique, not_null]
+      - name: created_at
+        description: Video upload time (UTC).
+        data_tests: [not_null, not_future_dated]
+      - name: play_count
+        data_tests: [not_null]
+      - name: like_count
+        data_tests: [not_null]
+      - name: save_count
+        description: TikTok "collect" count (bookmarks).
+      - name: hashtags
+        description: Hashtags as a list, without `#`.
+      - name: discovered_via
+        description: Search query, or `#hashtag` for hashtag feeds.
+      - name: apify_run_id
+        data_tests: [not_null]
+
+  - name: stg_tiktok__video_observations
+    description: >
+      Every observation of every video (one row per video per Actor run). This is the time series
+      behind engagement growth and attention-decay curves.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [video_id, apify_run_id]
+    columns:
+      - name: video_id
+        data_tests: [not_null]
+      - name: observed_at
+        data_tests: [not_null]
+
+  - name: stg_tiktok__comments
+    description: One row per TikTok comment (latest observation). Author pseudonymised.
+    columns:
+      - name: comment_id
+        data_tests: [unique, not_null]
+      - name: content_id
+        data_tests: [unique, not_null]
+      - name: video_id
+        description: Video the comment belongs to (TikTok `awemeId`).
+        data_tests: [not_null]
+      - name: language
+        description: TikTok's language code for the comment (`un` = unknown).
+      - name: created_at
+        data_tests: [not_null, not_future_dated]

@@ -19,4 +19,4 @@ repos:
     hooks:
       - id: detect-secrets
         args: ["--baseline", ".secrets.baseline"]
-        exclude: ^(uv\.lock|sample_data/|\.secrets\.baseline)
+        exclude: ^(uv\.lock|transform/package-lock\.yml|sample_data/|\.secrets\.baseline)

@@ -2,9 +2,13 @@
 SHELL := /bin/bash
 MODE ?= daily
 SOURCES ?= reddit,tiktok
-DBT := uv run dbt --project-dir transform --profiles-dir transform
+DBT_ARGS := --project-dir transform --profiles-dir transform
+DBT = uv run dbt $(1) $(DBT_ARGS)
+# Read .env when present; choose the dbt target + raw root from STORAGE_BACKEND (local | r2).
+UV_ENV := uv run $(if $(wildcard .env),--env-file .env,)
+DBT_FROM_ENV = $(UV_ENV) sh -c 'case "$$STORAGE_BACKEND" in r2*)  export DBT_TARGET=r2 LP_RAW_ROOT="r2://$$R2_BUCKET";; *) export LP_RAW_ROOT="$${LOCAL_DATA_DIR:-data}";; esac; dbt $(1) $(DBT_ARGS)'
 
-.PHONY: help setup lint test demo ingest ingest-dry fixtures check-storage transform docs dashboard all clean
+.PHONY: help setup lint test deps demo ingest ingest-dry fixtures check-storage transform docs dashboard all clean
 
 help: ## Show targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n",$$1,$$2}'
@@ -20,9 +24,11 @@ lint: ## ruff + sqlfluff
 test: ## Python unit tests (no network)
 	uv run pytest -q
 
-demo: ## Full pipeline on committed sample data — no accounts needed
-	STORAGE_BACKEND=local LOCAL_DATA_DIR=./sample_data $(DBT) build
-	@echo "TODO(phase 3+): export marts + build dashboard"
+deps: ## Install dbt packages
+	$(call DBT,deps)
+
+demo: deps ## dbt build on the committed sample data — no accounts needed
+	DBT_TARGET=local LP_RAW_ROOT=sample_data $(call DBT,build)
 
 ingest-dry: ## Print Actor inputs + cost estimate, no Apify calls
 	uv run launch-pulse ingest --mode $(MODE) --sources $(SOURCES) --dry-run
@@ -38,11 +44,11 @@ fixtures: ## Live fixture run (≈$0.05, YOUR account) + anonymise into sample_d
 check-storage: ## Verify local/R2 storage end to end
 	uv run launch-pulse check-storage
 
-transform: ## dbt build (models + tests)
-	$(DBT) build
+transform: deps ## dbt build (models + tests) on your raw data (local or R2, per .env)
+	$(call DBT_FROM_ENV,build)
 
-docs: ## dbt docs (lineage graph)
-	$(DBT) docs generate
+docs: deps ## dbt docs (lineage graph)
+	$(call DBT_FROM_ENV,docs generate)
 
 dashboard: ## Build Evidence dashboard
 	cd dashboard && npm ci && npm run sources && npm run build
