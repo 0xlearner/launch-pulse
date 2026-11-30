@@ -57,6 +57,7 @@ class R2Storage:
 
     def __init__(self, account_id: str, access_key_id: str, secret_access_key: str, bucket: str):
         import boto3  # imported lazily: local-only users never need credentials
+        from botocore.config import Config
 
         self.bucket = bucket
         self._s3 = boto3.client(
@@ -65,6 +66,8 @@ class R2Storage:
             aws_access_key_id=access_key_id,
             aws_secret_access_key=secret_access_key,
             region_name="auto",
+            # R2 returns transient 503s now and then: retry with backoff rather than fail a paid run
+            config=Config(retries={"max_attempts": 10, "mode": "adaptive"}),
         )
 
     def write_bytes(self, key: str, data: bytes, content_type: str = "application/octet-stream") -> str:
