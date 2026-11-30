@@ -307,11 +307,16 @@ def adopt_run(
     gateway = gateway or ApifyGateway(lambda: resolve_apify_token(s))
 
     stored = gateway.get_input(run_id)
-    if stored is not None and raw.input_hash(stored) != step.input_hash:
-        diff = sorted(k for k in set(stored) | set(step.run_input) if stored.get(k) != step.run_input.get(k))
-        log.error("run input differs from the planned step", extra={"run_id": run_id, "differing_keys": diff})
-        if not force:
-            return 1
+    if stored is not None:
+        # Apify stores the input with the Actor's schema defaults filled in, so compare only the
+        # fields we set ourselves.
+        diff = sorted(k for k in step.run_input if stored.get(k) != step.run_input[k])
+        if diff:
+            log.error(
+                "run input differs from the planned step", extra={"run_id": run_id, "differing_keys": diff}
+            )
+            if not force:
+                return 1
     log.info("adopting existing run", extra={"run_id": run_id, "step_id": step_id})
     ok = _run_source(
         step.source,

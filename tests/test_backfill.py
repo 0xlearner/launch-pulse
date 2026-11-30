@@ -129,7 +129,7 @@ def test_adopt_run_lands_data_without_starting_actor(settings, tmp_path):
         if s.step_id == "w1"
     )
     gw = _gw()
-    gw.stored_input = step.run_input
+    gw.stored_input = step.run_input | {"fastSearch": True}  # platform-filled default is ignored
     gw.adopt_dataset = "nextgensda/reddit-scraper"
     assert adopt_run(settings, plan, "w1", "RUN123", gateway=gw, storage=storage) == 0
     assert gw.calls == [] and gw.waited == ["RUN123"]
