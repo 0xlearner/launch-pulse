@@ -74,7 +74,8 @@ def reddit_input(
             "searchSort": "relevance",
             "timeframe": "all",
             "postedAfter": window.start.isoformat(),
-            "postedBefore": window.end.isoformat(),
+            # windows are inclusive; the day after `end` makes that explicit whatever the Actor's boundary
+            "postedBefore": (window.end + dt.timedelta(days=1)).isoformat(),
             "onlyNew": False,
         }
     else:

@@ -45,6 +45,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("check-storage", help="Verify the configured storage end to end")
 
+    bf = sub.add_parser("backfill", help="Run a planned, budget-guarded historical backfill")
+    bf.add_argument("--plan", type=Path, default=Path("config/backfill/gta6.yml"))
+    bf.add_argument("--dry-run", action="store_true", help="Show steps + worst-case cost; no Apify calls")
+    bf.add_argument(
+        "--only",
+        type=lambda v: [x.strip() for x in v.split(",") if x.strip()],
+        default=None,
+        help="Comma list of step ids",
+    )
+
     fx = sub.add_parser("make-fixtures", help="Anonymise the latest fixture runs into sample_data/")
     fx.add_argument(
         "--dest", type=Path, default=Path("sample_data"), help="Output dir (default: sample_data)"
@@ -88,6 +98,16 @@ def main(argv: list[str] | None = None) -> int:
         from launch_pulse.healthcheck import check_storage
 
         return 0 if check_storage(settings, from_settings(settings)) else 1
+    if args.command == "backfill":
+        from launch_pulse.backfill import run_backfill
+        from launch_pulse.settings import REPO_ROOT as ROOT
+
+        plan = args.plan if args.plan.is_absolute() else ROOT / args.plan
+        code = run_backfill(settings, plan, dry_run=args.dry_run, only=args.only)
+        if not args.dry_run:
+            project_id = load_project(settings.project_config).project_id
+            upload_log(from_settings(settings), settings, project_id, buffer.lines)
+        return code
     if args.command == "make-fixtures":
         from launch_pulse.fixtures import build_fixtures
         from launch_pulse.settings import REPO_ROOT

@@ -54,6 +54,7 @@ def build(
     rows_by_entity: dict[str, int] | None = None,
     files: list[dict[str, Any]] | None = None,
     prices: dict[str, float] | None = None,
+    labels: dict[str, Any] | None = None,
     error: str | None = None,
 ) -> dict[str, Any]:
     rows_by_entity = rows_by_entity or {}
@@ -69,6 +70,7 @@ def build(
         "mode": mode,
         "actor_id": actor_id,
         "budget_profile": budget_profile,
+        "labels": labels or {},  # e.g. backfill plan / window id
         "status": status,  # succeeded | empty | failed | aborted
         "error": error,
         "apify_run": asdict(run) if run else None,

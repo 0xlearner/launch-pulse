@@ -121,7 +121,10 @@ def _run_source(
     gateway: ActorGateway,
     est: budget.CostEstimate,
     allow_empty: bool,
+    labels: dict[str, Any] | None = None,
+    max_run_cost_usd: float | None = None,
 ) -> bool:
+    cap = s.max_run_cost_usd if max_run_cost_usd is None else max_run_cost_usd
     ihash = raw.input_hash(run_input)
     common = dict(
         project_id=project.project_id,
@@ -133,13 +136,17 @@ def _run_source(
         run_input=run_input,
         input_hash=ihash,
         estimate=est,
-        max_run_cost_usd=s.max_run_cost_usd,
+        max_run_cost_usd=cap,
         prices=spec.prices,
+        labels=labels or {},
     )
     run = None
     try:
-        log.info("actor run starting", extra={"source": source, "actor": spec.actor_id, "input_hash": ihash})
-        run = gateway.call(spec, run_input, s.max_run_cost_usd)
+        log.info(
+            "actor run starting",
+            extra={"source": source, "actor": spec.actor_id, "input_hash": ihash, **(labels or {})},
+        )
+        run = gateway.call(spec, run_input, cap)
         log.info(
             "actor run finished",
             extra={

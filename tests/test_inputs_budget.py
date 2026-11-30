@@ -24,7 +24,7 @@ def test_reddit_fixture_does_not_touch_daily_monitor_state(project, tiny):
 def test_reddit_backfill_uses_window_and_queries(project, tiny):
     w = Window(dt.date(2025, 5, 1), dt.date(2025, 5, 20), ("GTA 6 trailer 2",))
     inp = reddit_input(project, tiny, "backfill", w)
-    assert inp["postedAfter"] == "2025-05-01" and inp["postedBefore"] == "2025-05-20"
+    assert inp["postedAfter"] == "2025-05-01" and inp["postedBefore"] == "2025-05-21"
     assert inp["searches"] == ["GTA 6 trailer 2"]
     with pytest.raises(ValueError):
         reddit_input(project, tiny, "backfill")

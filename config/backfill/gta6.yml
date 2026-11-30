@@ -1,0 +1,114 @@
+# One-off historical backfill for the GTA VI showcase.
+# Run: launch-pulse backfill --plan config/backfill/gta6.yml --dry-run   (then without --dry-run)
+#
+# - Guarded: the sum of worst-case estimates must fit max_total_usd (minus what earlier runs of this
+#   plan already charged). Each run is also capped at max_run_usd.
+# - Resumable: a run whose exact input already has a `succeeded` manifest is skipped.
+# - Reddit can filter by date, so it is collected per event window. Windows are inclusive.
+# - TikTok search can't filter by absolute date (only "posted within N days"), so it is collected in
+#   three slices and binned by `createdAt` in dbt. Older slices are biased toward videos that stayed
+#   popular (survivorship). This is documented on the dashboard.
+plan_id: gta6-showcase-v1
+max_total_usd: 5.00
+max_run_usd: 1.00
+
+reddit_windows:
+  - id: trailer_1
+    start: 2023-12-01
+    end: 2023-12-18
+    events: [trailer_1]
+    queries: ["GTA 6 trailer", "GTA VI trailer", "Grand Theft Auto VI trailer"]
+    sort: top
+    search_sort: top
+    timeframe: all
+    posts: 200
+    comments: 600
+    comments_per_post: 5
+
+  - id: delay_1_trailer_2
+    start: 2025-04-28
+    end: 2025-05-20
+    events: [delay_1, trailer_2]
+    queries: ["GTA 6 delay", "GTA 6 trailer 2", "GTA VI delayed", "GTA 6 May 2026"]
+    sort: top
+    search_sort: top
+    timeframe: all
+    posts: 250
+    comments: 750
+    comments_per_post: 5
+
+  - id: delay_2
+    start: 2025-11-03
+    end: 2025-11-17
+    events: [delay_2]
+    queries: ["GTA 6 delay", "GTA 6 delayed again", "GTA 6 November 2026"]
+    sort: top
+    search_sort: top
+    timeframe: all
+    posts: 150
+    comments: 450
+    comments_per_post: 5
+
+  - id: preorders
+    start: 2026-06-20
+    end: 2026-07-05
+    events: [preorders_open]
+    queries: ["GTA 6 pre-order", "GTA 6 price", "GTA 6 editions", "GTA 6 trailer 3"]
+    sort: top
+    search_sort: top
+    timeframe: year
+    posts: 150
+    comments: 450
+    comments_per_post: 5
+
+  - id: pre_launch_30d          # Q1 baseline: days -30 … -1 before launch
+    start: 2026-10-20
+    end: 2026-11-18
+    events: [patch_01_002_000, patch_01_002_001]
+    queries: ["GTA 6", "GTA VI", "GTA 6 release", "GTA 6 patch", "GTA 6 preload"]
+    sort: top
+    search_sort: top
+    timeframe: year
+    posts: 400
+    comments: 1200
+    comments_per_post: 4
+
+  - id: launch_to_date          # Q1/Q2/Q6: launch day onward
+    start: 2026-11-19
+    end: 2026-11-30
+    events: [launch]
+    queries: ["GTA 6", "GTA 6 bugs", "GTA 6 performance", "GTA 6 review", "GTA 6 story"]
+    sort: new
+    search_sort: top
+    timeframe: month
+    posts: 400
+    comments: 1200
+    comments_per_post: 4
+
+tiktok_runs:
+  - id: tt_alltime_events       # trailer/delay-era virals (any date, most liked)
+    queries: ["gta 6 trailer", "gta 6 trailer reaction", "gta 6 trailer 2", "gta 6 delayed", "gta 6 delay reaction"]
+    sort_by: likes
+    posted_within_days: 0
+    videos: 500
+    comments: 1000
+    comments_per_video: 2
+    search_variants: 1
+
+  - id: tt_180d                 # pre-orders → launch (most liked, last 180 days)
+    queries: ["gta 6", "gta 6 pre order", "gta 6 price", "gta 6 editions", "gta 6 gameplay", "gta 6 lucia", "gta 6 jason", "gta 6 map"]
+    sort_by: likes
+    posted_within_days: 180
+    videos: 1000
+    comments: 2000
+    comments_per_video: 2
+    search_variants: 2
+
+  - id: tt_30d_latest           # launch period, newest first
+    queries: ["gta 6", "gta 6 bugs", "gta 6 performance", "gta 6 review", "gta 6 graphics", "gta 6 ending", "gta 6 online"]
+    sort_by: latest
+    posted_within_days: 30
+    videos: 1000
+    comments: 1000
+    comments_per_video: 1
+    search_variants: 2
