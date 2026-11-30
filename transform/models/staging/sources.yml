@@ -13,6 +13,11 @@ sources:
         read_parquet('{{ env_var("LP_RAW_ROOT", "sample_data") }}/raw/project={{ env_var("LP_PROJECT_ID", "gta6") }}/source=reddit/entity={name}/*/*/*.parquet',
         hive_partitioning = true, union_by_name = true)
     loaded_at_field: _ingested_at
+    config:
+      # `dbt source freshness` (run by the scheduled pipeline). Keep in line with the freshness_* vars.
+      freshness:
+        warn_after: {count: 36, period: hour}
+        error_after: {count: 72, period: hour}
     tables:
       - name: post
         description: One row per Reddit post per Actor run (the same post can arrive in several runs).
@@ -26,6 +31,11 @@ sources:
         read_parquet('{{ env_var("LP_RAW_ROOT", "sample_data") }}/raw/project={{ env_var("LP_PROJECT_ID", "gta6") }}/source=tiktok/entity={name}/*/*/*.parquet',
         hive_partitioning = true, union_by_name = true)
     loaded_at_field: _ingested_at
+    config:
+      # `dbt source freshness` (run by the scheduled pipeline). Keep in line with the freshness_* vars.
+      freshness:
+        warn_after: {count: 36, period: hour}
+        error_after: {count: 72, period: hour}
     tables:
       - name: video
         description: One row per TikTok video per Actor run. Repeat observations of one video track engagement over time.
@@ -37,6 +47,8 @@ sources:
     tables:
       - name: manifests
         description: One JSON manifest per Actor run (status, rows, estimated vs charged cost, input, labels).
+        config:
+          freshness: null
         meta:
           external_location: >-
             read_json_objects('{{ env_var("LP_RAW_ROOT", "sample_data") }}/_manifests/project={{ env_var("LP_PROJECT_ID", "gta6") }}/*/*.json')

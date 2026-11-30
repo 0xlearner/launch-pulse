@@ -17,6 +17,9 @@ Flagship case study: **Grand Theft Auto VI** (launched 19 Nov 2026).
 Apify Actors (ingestion) · Cloudflare R2 (storage) · DuckDB + dbt (transform) · GitHub Actions (CI and an opt-in schedule) ·
 Evidence.dev on GitHub Pages (dashboard)
 
+Every layer logs and records its runs under one `pipeline_run_id`, so any number can be traced back to
+the Apify runs behind it. See [`docs/observability.md`](docs/observability.md).
+
 ## Powered by
 - [nextgensda/reddit-scraper](https://apify.com/nextgensda/reddit-scraper): posts, comment threads, search, date filters, de-duplicating monitor mode
 - [nextgensda/tiktok-scraper](https://apify.com/nextgensda/tiktok-scraper): videos, hashtags, keyword search, comments, engagement metrics

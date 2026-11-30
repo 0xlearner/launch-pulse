@@ -16,3 +16,79 @@ models:
             expression: "accuracy >= accuracy_baseline"
           config:
             where: "platform = 'all'"
+
+  - name: ops_ingestion_runs
+    description: >
+      One row per Apify Actor run with status, cost (estimated, charged, compute) and a reconciliation of
+      the rows the run reported against the rows that landed in the raw layer.
+    data_tests:
+      - volume_anomaly:
+          arguments:
+            date_column: run_date
+            value_column: rows_reported
+            group_by: [source]
+          config:
+            severity: warn
+            where: "collection_mode = 'daily'"   # backfill days are deliberately large
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "rows_in_raw = rows_reported"
+          config:
+            where: "status in ('succeeded', 'partial')"
+    columns:
+      - name: apify_run_id
+        data_tests: [unique, not_null]
+      - name: rows_in_raw
+        description: Rows in raw Parquet carrying this run id. Must equal rows_reported for landed runs.
+      - name: charged_cost_usd
+        description: Pay-per-event charges of the run (what the Actor billed), not platform compute.
+
+  - name: ops_dbt_model_runs
+    description: One row per model/seed per dbt invocation (from published run results), up to the previous build.
+    columns:
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments: {values: [success, error, skipped]}
+
+  - name: ops_dbt_test_results
+    description: One row per data test per dbt invocation (from published run results), up to the previous build.
+    columns:
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments: {values: [pass, warn, fail, error, skipped]}
+
+  - name: ops_layer_row_counts
+    description: >
+      Row-count funnel of the current build: raw (every observation) → staging (one row per entity) →
+      intermediate (in scope, then relevant) → marts, per platform and content type.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [node, platform, content_type]
+    columns:
+      - name: share_of_previous_step
+        description: row_count divided by the previous step's count for the same platform and content type.
+
+  - name: ops_source_freshness
+    description: >
+      Last landing time and newest content per raw source, with a pass/warn/error status from the
+      freshness_warn_hours / freshness_error_hours vars. Computed at build time (see checked_at).
+    columns:
+      - name: freshness_status
+        data_tests:
+          - accepted_values:
+              arguments: {values: [pass, warn, error]}
+
+  - name: ops_pipeline_health
+    description: >
+      One row per pipeline run id (shared by ingestion, dbt and export): Actor runs by status, rows,
+      cost, row reconciliation, the run's last dbt build, and an overall healthy/degraded/failed status.
+    columns:
+      - name: pipeline_run_id
+        data_tests: [unique, not_null]
+      - name: health_status
+        data_tests:
+          - accepted_values:
+              arguments: {values: [healthy, degraded, failed]}

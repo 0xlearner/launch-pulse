@@ -1,0 +1,109 @@
+"""dbt artifact publishing and mart export (local storage, no network)."""
+
+from __future__ import annotations
+
+import json
+
+import duckdb
+import pyarrow.parquet as pq
+
+from launch_pulse.dbt_artifacts import node_rows, publish_dbt_artifacts
+from launch_pulse.export import export_marts
+from launch_pulse.storage import LocalStorage
+
+T1 = "2026-11-30T10:00:01Z"
+RUN_RESULTS = {
+    "metadata": {
+        "invocation_id": "inv-1",
+        "dbt_version": "1.12.7",
+        "generated_at": "2026-11-30T10:00:05Z",
+        "invocation_started_at": "2026-11-30T10:00:00Z",
+    },
+    "args": {"which": "build", "target": "local"},
+    "results": [
+        {
+            "unique_id": "model.launch_pulse.fct_content",
+            "status": "success",
+            "execution_time": 1.5,
+            "timing": [
+                {"name": "compile", "started_at": T1, "completed_at": T1},
+                {"name": "execute", "started_at": T1, "completed_at": "2026-11-30T10:00:02Z"},
+            ],
+            "adapter_response": {"_message": "OK"},
+            "message": "OK",
+            "failures": None,
+        },
+        {
+            "unique_id": "test.launch_pulse.not_null_fct_content_apify_run_id.abc",
+            "status": "fail",
+            "execution_time": 0.1,
+            "timing": [],
+            "message": "Got 3 results",
+            "failures": 3,
+        },
+    ],
+}
+
+MANIFEST = {
+    "nodes": {
+        "model.launch_pulse.fct_content": {
+            "resource_type": "model",
+            "name": "fct_content",
+            "original_file_path": "models/marts/core/fct_content.sql",
+            "config": {"materialized": "table"},
+        },
+        "test.launch_pulse.not_null_fct_content_apify_run_id.abc": {
+            "resource_type": "test",
+            "name": "not_null_fct_content_apify_run_id",
+            "original_file_path": "models/marts/_marts__models.yml",
+            "config": {"materialized": "test", "severity": "ERROR"},
+            "test_metadata": {"name": "not_null"},
+            "attached_node": "model.launch_pulse.fct_content",
+            "column_name": "apify_run_id",
+        },
+    }
+}
+
+
+def test_node_rows_join_results_with_manifest():
+    model, test = node_rows(RUN_RESULTS, MANIFEST, "run-1")
+    assert model["layer"] == "marts" and model["materialized"] == "table" and model["command"] == "build"
+    assert model["pipeline_run_id"] == "run-1" and model["execution_time_s"] == 1.5
+    assert test["resource_type"] == "test" and test["test_name"] == "not_null"
+    assert test["tested_node"] == "model.launch_pulse.fct_content" and test["tested_column"] == "apify_run_id"
+    assert test["failures"] == 3 and test["status"] == "fail" and test["started_at"] is None
+
+
+def test_publish_writes_one_parquet_per_invocation(tmp_path):
+    target = tmp_path / "target"
+    target.mkdir()
+    (target / "run_results.json").write_text(json.dumps(RUN_RESULTS))
+    (target / "manifest.json").write_text(json.dumps(MANIFEST))
+    storage = LocalStorage(tmp_path / "store")
+    assert publish_dbt_artifacts(storage, target, "gta6", "run-1") == 0
+    path = tmp_path / "store/_ops/dbt_runs/project=gta6/date=2026-11-30/inv-1.parquet"
+    assert pq.read_table(path).num_rows == 2
+
+
+def test_publish_without_results_fails(tmp_path):
+    assert publish_dbt_artifacts(LocalStorage(tmp_path), tmp_path, "gta6", "run-1") == 1
+
+
+def test_export_marts_copies_tables_and_writes_summary(tmp_path):
+    db = tmp_path / "wh.duckdb"
+    con = duckdb.connect(str(db))
+    con.execute("create schema marts; create schema staging")
+    con.execute("create table marts.fct_x as select range as id from range(5)")
+    con.execute("create view marts.v_x as select 1")  # views are not exported
+    con.execute("create table staging.s as select 1")  # other schemas are not exported
+    con.close()
+    storage = LocalStorage(tmp_path / "store")
+    assert export_marts(storage, db, "gta6", "run-1") == 0
+    out = tmp_path / "store/marts/project=gta6"
+    assert pq.read_table(out / "marts/fct_x.parquet").num_rows == 5
+    summary = json.loads((out / "_export.json").read_text())
+    assert [t["table"] for t in summary["tables"]] == ["fct_x"] and summary["pipeline_run_id"] == "run-1"
+
+
+def test_export_without_warehouse_fails(tmp_path):
+    assert export_marts(LocalStorage(tmp_path), tmp_path / "missing.duckdb", "gta6", "run-1") == 1

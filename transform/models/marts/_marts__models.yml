@@ -40,8 +40,17 @@ models:
       - {name: collection_mode, data_type: varchar}
       - {name: collection_step, data_type: varchar, description: Backfill plan step that collected the row.}
       - {name: sort_mode, data_type: varchar, description: How the collecting run sampled (likes / latest / top / new).}
-      - {name: apify_run_id, data_type: varchar, description: Lineage back to the Apify run.}
-      - {name: pipeline_run_id, data_type: varchar}
+      - name: apify_run_id
+        data_type: varchar
+        description: Lineage back to the Apify run (and its manifest in stg_ops__ingestion_runs).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: "ref('stg_ops__ingestion_runs')", field: apify_run_id}
+      - name: pipeline_run_id
+        data_type: varchar
+        description: The pipeline run that collected the row (ingestion, dbt and export share it).
+        data_tests: [not_null]
 
   - name: dim_events
     description: Event calendar with days from launch.

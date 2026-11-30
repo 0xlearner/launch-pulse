@@ -66,7 +66,18 @@ def build_parser() -> argparse.ArgumentParser:
     fx.add_argument(
         "--dest", type=Path, default=Path("sample_data"), help="Output dir (default: sample_data)"
     )
+
+    pub = sub.add_parser("publish-dbt-artifacts", help="Write the last dbt build's node results to storage")
+    pub.add_argument("--target-dir", type=Path, default=Path("transform/target"))
+
+    ex = sub.add_parser("export-marts", help="Export mart + ops tables from DuckDB to Parquet in storage")
+    ex.add_argument(
+        "--duckdb", type=Path, default=None, help="Warehouse path (default: $LP_DUCKDB_PATH or dbt's)"
+    )
     return parser
+
+
+_LAYER = {"publish-dbt-artifacts": "transform", "export-marts": "export"}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -78,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     from launch_pulse.storage import from_settings
 
     settings = Settings.from_env(args.env_file)
-    buffer = setup_logging("ingestion", settings.pipeline_run_id)
+    buffer = setup_logging(_LAYER.get(args.command, "ingestion"), settings.pipeline_run_id)
     log = logging.getLogger("launch_pulse.cli")
 
     if args.command == "ingest":
@@ -125,6 +136,29 @@ def main(argv: list[str] | None = None) -> int:
         code = adopt_run(settings, plan, args.step, args.run_id, force=args.force)
         project_id = load_project(settings.project_config).project_id
         upload_log(from_settings(settings), settings, project_id, buffer.lines)
+        return code
+    if args.command in _LAYER:
+        import os
+
+        from launch_pulse.settings import REPO_ROOT
+
+        def resolve(p: Path) -> Path:
+            return p if p.is_absolute() else REPO_ROOT / p
+
+        storage = from_settings(settings)
+        project_id = load_project(settings.project_config).project_id
+        if args.command == "publish-dbt-artifacts":
+            from launch_pulse.dbt_artifacts import publish_dbt_artifacts
+
+            code = publish_dbt_artifacts(
+                storage, resolve(args.target_dir), project_id, settings.pipeline_run_id
+            )
+        else:
+            from launch_pulse.export import export_marts
+
+            db = args.duckdb or Path(os.getenv("LP_DUCKDB_PATH") or "transform/target/launch_pulse.duckdb")
+            code = export_marts(storage, resolve(db), project_id, settings.pipeline_run_id)
+        upload_log(storage, settings, project_id, buffer.lines, layer=_LAYER[args.command])
         return code
     if args.command == "make-fixtures":
         from launch_pulse.fixtures import build_fixtures

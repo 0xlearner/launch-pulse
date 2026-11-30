@@ -352,9 +352,11 @@ def ingest(
     return 0 if ok else 1
 
 
-def upload_log(storage: Storage, s: Settings, project_id: str, lines: list[str]) -> None:
+def upload_log(
+    storage: Storage, s: Settings, project_id: str, lines: list[str], layer: str = "ingestion"
+) -> None:
     if not lines:
         return
     day = f"{dt.datetime.now(dt.UTC):%Y-%m-%d}"
-    key = f"logs/project={project_id}/layer=ingestion/date={day}/{s.pipeline_run_id}.jsonl"
+    key = f"logs/project={project_id}/layer={layer}/date={day}/{s.pipeline_run_id}.jsonl"
     storage.write_bytes(key, ("\n".join(lines) + "\n").encode(), "application/x-ndjson")

@@ -20,6 +20,9 @@ vars:
   # communities (pattern), its text (or its parent's) matches this pattern, or its parent is relevant.
   relevance_pattern: '\b(gta ?(6|vi|online|v)?|grand theft auto|rockstar( games)?|lucia|jason|vice city|leonida)\b'
   relevance_community_pattern: '(gta|grandtheftauto|rockstar|gamingleaksandrumours)'
+  # Source freshness (hours since the last landed run). Daily schedule + slack for a missed run.
+  freshness_warn_hours: 36
+  freshness_error_hours: 72
 
 models:
   launch_pulse:

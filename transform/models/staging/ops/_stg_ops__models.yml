@@ -14,3 +14,11 @@ models:
               arguments: {values: [succeeded, partial, empty, failed]}
       - name: sort_mode
         description: "TikTok `sortBy` or Reddit `searchSort` of the run, i.e. how it sampled content."
+
+  - name: stg_ops__dbt_node_results
+    description: >
+      dbt node results (models, seeds, tests) of earlier invocations, published to
+      `_ops/dbt_runs/` by `launch-pulse publish-dbt-artifacts` after each build. Empty before the first publish.
+    columns:
+      - name: status
+        data_tests: [not_null]

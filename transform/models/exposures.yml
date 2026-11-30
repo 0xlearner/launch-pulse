@@ -1,0 +1,30 @@
+version: 2
+
+# Downstream consumers, so the dbt docs lineage graph ends at the dashboard.
+exposures:
+  - name: launch_pulse_dashboard
+    label: launch-pulse dashboard
+    type: dashboard
+    maturity: medium
+    url: https://0xlearner.github.io/launch-pulse/
+    description: Evidence.dev site on GitHub Pages, built from the mart and ops Parquet exports.
+    owner:
+      name: nextgensda
+    depends_on:
+      - ref('fct_content')
+      - ref('fct_daily_sentiment')
+      - ref('fct_launch_window_sentiment')
+      - ref('fct_feature_sentiment')
+      - ref('fct_daily_topic_share')
+      - ref('fct_topic_share_by_phase')
+      - ref('fct_tiktok_topic_engagement')
+      - ref('fct_reddit_tiktok_lead_lag')
+      - ref('fct_term_emergence')
+      - ref('fct_attention_decay')
+      - ref('fct_attention_decay_daily')
+      - ref('dim_events')
+      - ref('ops_pipeline_health')
+      - ref('ops_ingestion_runs')
+      - ref('ops_layer_row_counts')
+      - ref('ops_source_freshness')
+      - ref('ops_sentiment_accuracy')

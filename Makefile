@@ -6,9 +6,13 @@ DBT_ARGS := --project-dir transform --profiles-dir transform
 DBT = uv run dbt $(1) $(DBT_ARGS)
 # Read .env when present; choose the dbt target + raw root from STORAGE_BACKEND (local | r2).
 UV_ENV := uv run $(if $(wildcard .env),--env-file .env,)
+# One id for every layer of a run (ingest → dbt → publish → export). CI sets it to the GitHub run id.
+_RUN_ID := local-$(shell date -u +%Y%m%dT%H%M%SZ)
+PIPELINE_RUN_ID ?= $(_RUN_ID)
+export PIPELINE_RUN_ID
 DBT_FROM_ENV = $(UV_ENV) sh -c 'case "$$STORAGE_BACKEND" in r2*)  export DBT_TARGET=r2 LP_RAW_ROOT="r2://$$R2_BUCKET";; *) export LP_RAW_ROOT="$${LOCAL_DATA_DIR:-data}";; esac; dbt $(1) $(DBT_ARGS)'
 
-.PHONY: help setup lint test deps demo ingest ingest-dry fixtures check-storage transform docs dashboard all clean
+.PHONY: help setup lint test deps demo ingest ingest-dry fixtures check-storage transform freshness export docs dashboard all clean
 
 help: ## Show targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n",$$1,$$2}'
@@ -44,8 +48,16 @@ fixtures: ## Live fixture run (≈$0.05, YOUR account) + anonymise into sample_d
 check-storage: ## Verify local/R2 storage end to end
 	uv run launch-pulse check-storage
 
-transform: deps ## dbt build (models + tests) on your raw data (local or R2, per .env)
-	$(call DBT_FROM_ENV,build)
+transform: deps ## dbt build on your raw data (local or R2, per .env), then publish its run results
+	$(call DBT_FROM_ENV,build); status=$$?; \
+	$(UV_ENV) launch-pulse publish-dbt-artifacts || echo "warning: could not publish dbt results"; \
+	exit $$status
+
+freshness: ## dbt source freshness (warn > 36 h, error > 72 h since the last landed run)
+	$(call DBT_FROM_ENV,source freshness)
+
+export: ## Export mart + ops tables to Parquet under marts/ (local or R2)
+	$(UV_ENV) launch-pulse export-marts
 
 docs: deps ## dbt docs (lineage graph)
 	$(call DBT_FROM_ENV,docs generate)
@@ -53,7 +65,7 @@ docs: deps ## dbt docs (lineage graph)
 dashboard: ## Build Evidence dashboard
 	cd dashboard && npm ci && npm run sources && npm run build
 
-all: ingest transform docs dashboard ## Everything
+all: ingest transform export docs dashboard ## Everything
 
 clean: ## Remove local build state
 	rm -rf transform/target transform/logs dashboard/build .pytest_cache .ruff_cache
