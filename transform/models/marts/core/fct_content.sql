@@ -1,4 +1,5 @@
--- Analysis-ready content: relevant rows only, with sentiment, launch phase and engagement.
+-- Analysis-ready content: relevant rows only (excluding each platform's incomplete last collection day),
+-- with sentiment, launch phase and engagement.
 select
     u.content_id,
     u.platform,
@@ -32,4 +33,4 @@ select
 from {{ ref('int_content__unified') }} as u
 left join {{ ref('int_content__sentiment') }} as s using (content_id)
 left join {{ ref('stg_ops__ingestion_runs') }} as r using (apify_run_id)
-where u.is_relevant
+where u.is_relevant and not u.is_on_last_collection_day

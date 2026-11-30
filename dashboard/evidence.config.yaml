@@ -1,0 +1,49 @@
+# launch-pulse dashboard (Evidence open-source framework, static build for GitHub Pages)
+appearance:
+  default: system
+  switcher: true
+
+# Served from https://<owner>.github.io/<repo>/ . pages.yml rewrites this to /<repo name> at build time.
+deployment:
+  basePath: /launch-pulse
+
+theme:
+  # Categorical order is fixed and validated for colour-vision deficiency in both modes.
+  # Slot 1 = Reddit, slot 2 = TikTok on every page.
+  colorPalettes:
+    default:
+      light: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
+      dark: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#0ca30c", "#9085e9", "#e66767"]
+  # Sequential: one hue (blue), light -> dark
+  colorScales:
+    default:
+      light: ["#cde2fb", "#104281"]
+      dark: ["#184f95", "#cde2fb"]
+  colors:
+    primary:
+      light: "#2a78d6"
+      dark: "#3987e5"
+    accent:
+      light: "#eb6834"
+      dark: "#d95926"
+    base:
+      light: "#fcfcfb"
+      dark: "#1a1a19"
+    info:
+      light: "#2a78d6"
+      dark: "#3987e5"
+    positive:
+      light: "#0ca30c"
+      dark: "#0ca30c"
+    warning:
+      light: "#fab219"
+      dark: "#fab219"
+    negative:
+      light: "#d03b3b"
+      dark: "#d03b3b"
+
+plugins:
+  components:
+    "@evidence-dev/core-components": {}
+  datasources:
+    "@evidence-dev/duckdb": {}

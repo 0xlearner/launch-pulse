@@ -1,0 +1,5 @@
+# Reads the Parquet snapshot in dashboard/snapshot/ (refresh: `make snapshot`, or `launch-pulse pull-marts`).
+name: launch_pulse
+type: duckdb
+options:
+  filename: ":memory:"

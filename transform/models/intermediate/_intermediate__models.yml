@@ -23,6 +23,10 @@ models:
         description: >
           In a GTA community, or the text/parent text/hashtags match var `relevance_pattern`, or the parent
           is relevant. Site-wide search also returns off-topic posts; analysis marts keep relevant rows only.
+      - name: is_on_last_collection_day
+        description: >
+          Created on or after the date of the platform's latest collection run. That day is incomplete and
+          over-sampled by newest-first runs, so marts exclude it until a later run completes it.
         data_tests: [not_null]
       - name: days_from_launch
         description: Days between creation and the `launch` event (negative = before launch).

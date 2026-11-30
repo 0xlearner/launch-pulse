@@ -67,7 +67,10 @@ select
     c.created_at::date as created_date,
     date_diff('day', (select max(event_date) from {{ ref('events') }} where event_id = 'launch'), c.created_at::date)
         as days_from_launch,
-    length(coalesce(c.text, '')) as text_length
+    length(coalesce(c.text, '')) as text_length,
+    -- The day of a platform's latest collection run is incomplete, and newest-first runs (sort new/latest,
+    -- capped) over-sample it. Marts leave it out until a later run completes it.
+    c.created_at::date >= max(c.ingested_at::date) over (partition by c.platform) as is_on_last_collection_day
 from own_relevance as c
 left join own_relevance as p
     on c.parent_content_id = p.content_id

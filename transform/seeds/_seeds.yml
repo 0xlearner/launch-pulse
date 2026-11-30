@@ -12,6 +12,15 @@ seeds:
     description: "Topic taxonomy: one regex per row (lower-cased text, RE2 syntax). A topic may have several rows."
   - name: feature_keywords
     description: Game-feature taxonomy, same format as topic_keywords.
+  - name: feature_labels
+    description: Display name per feature (dashboard).
+    columns:
+      - name: feature
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: "ref('feature_keywords')", field: feature}
   - name: sentiment_lexicon_overrides
     description: >
       VADER lexicon overrides (valence -4…4): gaming slang VADER misreads, and GTA gameplay vocabulary

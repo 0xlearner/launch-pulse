@@ -74,6 +74,11 @@ def build_parser() -> argparse.ArgumentParser:
     ex.add_argument(
         "--duckdb", type=Path, default=None, help="Warehouse path (default: $LP_DUCKDB_PATH or dbt's)"
     )
+    ex.add_argument("--dest", type=Path, default=None, help="Write to this local dir instead (flat layout)")
+    ex.add_argument("--exclude", default="", help="Comma list of tables to skip")
+
+    pm = sub.add_parser("pull-marts", help="Download the latest mart export from storage into a local dir")
+    pm.add_argument("--dest", type=Path, default=Path("dashboard/snapshot"))
 
     rs = sub.add_parser("run-summary", help="Markdown summary of this pipeline run (Actor runs, dbt, rows)")
     rs.add_argument("--duckdb", type=Path, default=None, help="Warehouse path (default: dbt's)")
@@ -84,7 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-_LAYER = {"publish-dbt-artifacts": "transform", "export-marts": "export"}
+_LAYER = {"publish-dbt-artifacts": "transform", "export-marts": "export", "pull-marts": "export"}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -176,11 +181,22 @@ def main(argv: list[str] | None = None) -> int:
             code = publish_dbt_artifacts(
                 storage, resolve(args.target_dir), project_id, settings.pipeline_run_id
             )
+        elif args.command == "pull-marts":
+            from launch_pulse.export import pull_marts
+
+            return pull_marts(storage, resolve(args.dest), project_id)
         else:
             from launch_pulse.export import export_marts
+            from launch_pulse.storage import LocalStorage
 
             db = args.duckdb or Path(os.getenv("LP_DUCKDB_PATH") or "transform/target/launch_pulse.duckdb")
-            code = export_marts(storage, resolve(db), project_id, settings.pipeline_run_id)
+            exclude = frozenset(x.strip() for x in args.exclude.split(",") if x.strip())
+            if args.dest:  # a local snapshot (e.g. for the dashboard): flat layout, no run log upload
+                local = LocalStorage(resolve(args.dest))
+                return export_marts(
+                    local, resolve(db), project_id, settings.pipeline_run_id, prefix="", exclude=exclude
+                )
+            code = export_marts(storage, resolve(db), project_id, settings.pipeline_run_id, exclude=exclude)
         upload_log(storage, settings, project_id, buffer.lines, layer=_LAYER[args.command])
         return code
     if args.command == "make-fixtures":

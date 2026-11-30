@@ -137,3 +137,33 @@ def test_run_summary_reports_runs_rows_and_freshness(tmp_path):
     assert "| reddit | daily | succeeded | 10 | 10 | 0.01 | abc |" in text
     assert "| reddit | post | 12 | 10 | 8 |" in text
     assert "2026-11-30 06:00 UTC" in text
+
+
+def test_export_snapshot_layout_and_pull_skip_private_tables(tmp_path):
+    from launch_pulse.export import pull_marts
+
+    db = tmp_path / "wh.duckdb"
+    con = duckdb.connect(str(db))
+    con.execute("create schema marts")
+    con.execute("create table marts.fct_content as select 'text' as text")
+    con.execute("create table marts.fct_x as select 1 as id")
+    con.close()
+
+    snap = LocalStorage(tmp_path / "snap")
+    assert export_marts(snap, db, "gta6", "run-1", prefix="", exclude=frozenset({"fct_content"})) == 0
+    assert (tmp_path / "snap/marts/fct_x.parquet").exists()
+    assert not (tmp_path / "snap/marts/fct_content.parquet").exists()
+
+    remote = LocalStorage(tmp_path / "remote")  # stands in for R2: full export incl. private tables
+    assert export_marts(remote, db, "gta6", "run-1") == 0
+    assert pull_marts(remote, tmp_path / "pulled", "gta6") == 0
+    assert (tmp_path / "pulled/marts/fct_x.parquet").exists()
+    assert not (tmp_path / "pulled/marts/fct_content.parquet").exists()
+    summary = json.loads((tmp_path / "pulled/_export.json").read_text())
+    assert [t["table"] for t in summary["tables"]] == ["fct_x"]
+
+
+def test_pull_without_export_fails(tmp_path):
+    from launch_pulse.export import pull_marts
+
+    assert pull_marts(LocalStorage(tmp_path), tmp_path / "out", "gta6") == 1

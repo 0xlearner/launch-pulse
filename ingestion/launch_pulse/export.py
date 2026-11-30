@@ -23,8 +23,17 @@ EXPORT_SCHEMAS = ("marts", "ops")
 
 
 def export_marts(
-    storage: Storage, duckdb_path: Path, project_id: str, pipeline_run_id: str, schemas=EXPORT_SCHEMAS
+    storage: Storage,
+    duckdb_path: Path,
+    project_id: str,
+    pipeline_run_id: str,
+    schemas=EXPORT_SCHEMAS,
+    *,
+    prefix: str | None = None,
+    exclude: frozenset[str] = frozenset(),
 ) -> int:
+    """`prefix` defaults to marts/project={project}/; use "" to write {schema}/{table}.parquet at the root."""
+    prefix = f"marts/project={project_id}/" if prefix is None else prefix
     import duckdb
 
     if not duckdb_path.exists():
@@ -44,13 +53,15 @@ def export_marts(
         exported = []
         with tempfile.TemporaryDirectory() as tmp:
             for schema, table in tables:
+                if table in exclude:
+                    continue
                 path = Path(tmp) / f"{schema}.{table}.parquet"
                 con.execute(
                     f'copy (select * from "{schema}"."{table}") to \'{path}\' '
                     "(format parquet, compression zstd)"
                 )
                 rows = con.execute(f'select count(*) from "{schema}"."{table}"').fetchone()[0]
-                key = f"marts/project={project_id}/{schema}/{table}.parquet"
+                key = f"{prefix}{schema}/{table}.parquet"
                 uri = storage.write_bytes(key, path.read_bytes())
                 exported.append({"schema": schema, "table": table, "rows": rows, "key": key})
                 log.info("exported table", extra={"table": f"{schema}.{table}", "rows": rows, "uri": uri})
@@ -63,9 +74,33 @@ def export_marts(
         "tables": exported,
     }
     storage.write_bytes(
-        f"marts/project={project_id}/_export.json",
+        f"{prefix}_export.json",
         (json.dumps(summary, indent=2) + "\n").encode(),
         "application/json",
     )
     log.info("export complete", extra={"tables": len(exported)})
+    return 0
+
+
+# Row-level content (post/comment text) stays in private storage; the public dashboard needs aggregates only.
+PRIVATE_TABLES = frozenset({"fct_content"})
+
+
+def pull_marts(
+    storage: Storage, dest: Path, project_id: str, exclude: frozenset[str] = PRIVATE_TABLES
+) -> int:
+    """Download the latest export (marts/project=…/) from storage into `dest`/{schema}/{table}.parquet."""
+    prefix = f"marts/project={project_id}/"
+    try:
+        summary = json.loads(storage.read_bytes(f"{prefix}_export.json"))
+    except Exception:
+        log.exception("no export found; run `make export` first", extra={"prefix": prefix})
+        return 1
+    summary["tables"] = [t for t in summary["tables"] if t["table"] not in exclude]
+    for t in summary["tables"]:
+        out = dest / t["schema"] / f"{t['table']}.parquet"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(storage.read_bytes(t["key"]))
+    (dest / "_export.json").write_text(json.dumps(summary, indent=2) + "\n")
+    log.info("pulled export", extra={"tables": len(summary["tables"]), "exported_at": summary["exported_at"]})
     return 0

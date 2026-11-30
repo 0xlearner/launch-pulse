@@ -1,0 +1,121 @@
+{
+  "project_id": "gta6",
+  "pipeline_run_id": "local-20261130T195729Z",
+  "exported_at": "2026-11-30T19:57:29+00:00",
+  "tables": [
+    {
+      "schema": "marts",
+      "table": "dim_date",
+      "rows": 1101,
+      "key": "marts/dim_date.parquet"
+    },
+    {
+      "schema": "marts",
+      "table": "dim_events",
+      "rows": 8,
+      "key": "marts/dim_events.parquet"
+    },
+    {
+      "schema": "marts",
+      "table": "fct_attention_decay",
+      "rows": 16,
+      "key": "marts/fct_attention_decay.parquet"
+    },
+    {
+      "schema": "marts",
+      "table": "fct_attention_decay_daily",
+      "rows": 206,
+      "key": "marts/fct_attention_decay_daily.parquet"
+    },
+    {
+      "schema": "marts",
+      "table": "fct_daily_sentiment",
+      "rows": 345,
+      "key": "marts/fct_daily_sentiment.parquet"
+    },
+    {
+      "schema": "marts",
+      "table": "fct_daily_topic_share",
+      "rows": 1576,
+      "key": "marts/fct_daily_topic_share.parquet"
+    },
+    {
+      "schema": "marts",
+      "table": "fct_feature_sentiment",
+      "rows": 36,
+      "key": "marts/fct_feature_sentiment.parquet"
+    },
+    {
+      "schema": "marts",
+      "table": "fct_launch_window_sentiment",
+      "rows": 9,
+      "key": "marts/fct_launch_window_sentiment.parquet"
+    },
+    {
+      "schema": "marts",
+      "table": "fct_reddit_tiktok_lead_lag",
+      "rows": 120,
+      "key": "marts/fct_reddit_tiktok_lead_lag.parquet"
+    },
+    {
+      "schema": "marts",
+      "table": "fct_term_emergence",
+      "rows": 0,
+      "key": "marts/fct_term_emergence.parquet"
+    },
+    {
+      "schema": "marts",
+      "table": "fct_tiktok_topic_engagement",
+      "rows": 15,
+      "key": "marts/fct_tiktok_topic_engagement.parquet"
+    },
+    {
+      "schema": "marts",
+      "table": "fct_topic_share_by_phase",
+      "rows": 90,
+      "key": "marts/fct_topic_share_by_phase.parquet"
+    },
+    {
+      "schema": "ops",
+      "table": "ops_dbt_model_runs",
+      "rows": 185,
+      "key": "ops/ops_dbt_model_runs.parquet"
+    },
+    {
+      "schema": "ops",
+      "table": "ops_dbt_test_results",
+      "rows": 485,
+      "key": "ops/ops_dbt_test_results.parquet"
+    },
+    {
+      "schema": "ops",
+      "table": "ops_ingestion_runs",
+      "rows": 21,
+      "key": "ops/ops_ingestion_runs.parquet"
+    },
+    {
+      "schema": "ops",
+      "table": "ops_layer_row_counts",
+      "rows": 24,
+      "key": "ops/ops_layer_row_counts.parquet"
+    },
+    {
+      "schema": "ops",
+      "table": "ops_pipeline_health",
+      "rows": 16,
+      "key": "ops/ops_pipeline_health.parquet"
+    },
+    {
+      "schema": "ops",
+      "table": "ops_sentiment_accuracy",
+      "rows": 3,
+      "key": "ops/ops_sentiment_accuracy.parquet"
+    },
+    {
+      "schema": "ops",
+      "table": "ops_source_freshness",
+      "rows": 4,
+      "key": "ops/ops_source_freshness.parquet"
+    }
+  ]
+}

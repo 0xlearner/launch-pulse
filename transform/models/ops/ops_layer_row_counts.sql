@@ -24,7 +24,10 @@ with counts as (
     select 4, 'intermediate', 'int_content__unified (relevant)', platform, content_type, count(*)
     from {{ ref('int_content__unified') }} where is_relevant group by all
     union all
-    select 5, 'marts', 'fct_content', platform, content_type, count(*)
+    select 5, 'intermediate', 'int_content__unified (relevant, complete days)', platform, content_type, count(*)
+    from {{ ref('int_content__unified') }} where is_relevant and not is_on_last_collection_day group by all
+    union all
+    select 6, 'marts', 'fct_content', platform, content_type, count(*)
     from {{ ref('fct_content') }} group by all
 )
 

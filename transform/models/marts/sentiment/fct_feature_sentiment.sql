@@ -7,6 +7,7 @@ with base as (
 
 select
     feature,
+    any_value(coalesce(l.feature_label, feature)) as feature_label,
     coalesce(platform, 'all') as platform,
     count(*) as mentions,
     count(*) filter (where is_scored) as n_scored,
@@ -17,4 +18,5 @@ select
         as net_sentiment,
     count(*) filter (where is_scored) >= 20 as is_reliable
 from base
+left join {{ ref('feature_labels') }} as l using (feature)
 group by grouping sets ((feature, platform), (feature))

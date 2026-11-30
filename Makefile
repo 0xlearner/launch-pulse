@@ -12,7 +12,7 @@ PIPELINE_RUN_ID ?= $(_RUN_ID)
 export PIPELINE_RUN_ID
 DBT_FROM_ENV = $(UV_ENV) sh -c 'case "$$STORAGE_BACKEND" in r2*)  export DBT_TARGET=r2 LP_RAW_ROOT="r2://$$R2_BUCKET";; *) export LP_RAW_ROOT="$${LOCAL_DATA_DIR:-data}";; esac; dbt $(1) $(DBT_ARGS)'
 
-.PHONY: help setup lint test deps demo ingest ingest-dry fixtures check-storage transform freshness export docs summary dashboard all clean
+.PHONY: help setup lint test deps demo ingest ingest-dry fixtures check-storage transform freshness export snapshot docs summary dashboard dashboard-dev all clean
 
 help: ## Show targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n",$$1,$$2}'
@@ -60,14 +60,20 @@ freshness: ## dbt source freshness (warn > 36 h, error > 72 h since the last lan
 export: ## Export mart + ops tables to Parquet under marts/ (local or R2)
 	$(UV_ENV) launch-pulse export-marts
 
+snapshot: ## Refresh the dashboard's data snapshot from the local warehouse (aggregates only, no post text)
+	$(UV_ENV) launch-pulse export-marts --dest dashboard/snapshot --exclude fct_content
+
 docs: deps ## dbt docs (lineage graph); also a single-file target/static_index.html
 	$(call DBT_FROM_ENV,docs generate --static)
 
 summary: ## Markdown summary of the last run (Actor runs, dbt results, rows per layer, freshness)
 	$(UV_ENV) launch-pulse run-summary
 
-dashboard: ## Build Evidence dashboard
-	cd dashboard && npm ci && npm run sources && npm run build
+dashboard: ## Build the Evidence dashboard from dashboard/snapshot (output: dashboard/build)
+	cd dashboard && npm ci && rm -rf .evidence/template/static/data && npm run sources && npm run build
+
+dashboard-dev: ## Evidence dev server with live reload
+	cd dashboard && rm -rf .evidence/template/static/data && npm run sources && npm run dev
 
 all: ingest transform export docs dashboard ## Everything
 
