@@ -177,3 +177,18 @@ def test_gateway_refreshes_token_on_401(monkeypatch):
         return "ok"
 
     assert gw._auth(op) == "ok" and made == ["old", "new"]
+
+
+def test_settle_charges_waits_for_counts_to_cover_rows(monkeypatch):
+    from launch_pulse import pipeline
+
+    monkeypatch.setattr(pipeline, "CHARGE_SETTLE_SECONDS", 0)
+    seen = iter([{"post": 0}, {"post": 1}, {"post": 2, "comment": 1}])
+
+    class G:
+        def refresh(self, r):
+            return dataclasses.replace(r, charged_event_counts=next(seen))
+
+    run = FakeGateway({}).call(type("S", (), {"actor_id": "a"})(), {}, 1.0)
+    items = [{"dataType": "post"}, {"dataType": "post"}, {"dataType": "comment"}]
+    assert pipeline.settle_charges(G(), run, items).charged_event_counts == {"post": 2, "comment": 1}

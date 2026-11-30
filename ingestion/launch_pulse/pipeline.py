@@ -9,6 +9,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import time
 from typing import Any
 
 import duckdb
@@ -26,7 +27,7 @@ from launch_pulse.config import (
 )
 from launch_pulse.duck import connect
 from launch_pulse.inputs import Mode, Window, reddit_input, tiktok_input
-from launch_pulse.runner import ActorGateway, ApifyGateway
+from launch_pulse.runner import ActorGateway, ApifyGateway, RunResult
 from launch_pulse.settings import Settings
 from launch_pulse.storage import Storage, from_settings
 
@@ -84,6 +85,37 @@ def select_reobserve_urls(s: Settings, storage: Storage, project_id: str, limit:
     except duckdb.IOException:
         log.warning("no raw tiktok videos found to re-observe", extra={"glob": glob})
         return []
+
+
+CHARGE_SETTLE_ATTEMPTS = 10
+CHARGE_SETTLE_SECONDS = 3.0
+
+
+def settle_charges(gateway: ActorGateway, run: RunResult, items: list[dict[str, Any]]) -> RunResult:
+    """Re-read the run until its charged-event counts cover the delivered rows.
+
+    Apify updates charged counts a few seconds after the run finishes. The event names of both Actors
+    equal the rows' `dataType` (post, comment, video…), so delivered rows tell us what to expect.
+    """
+    expected: dict[str, int] = {}
+    for item in items:
+        expected[str(item.get("dataType"))] = expected.get(str(item.get("dataType")), 0) + 1
+    for attempt in range(CHARGE_SETTLE_ATTEMPTS):
+        try:
+            run = gateway.refresh(run)
+        except Exception:
+            log.warning("could not refresh run stats", extra={"apify_run_id": run.run_id})
+            return run
+        counts = run.charged_event_counts
+        if all(counts.get(dt_, 0) >= n for dt_, n in expected.items() if dt_ in counts):
+            return run
+        if attempt < CHARGE_SETTLE_ATTEMPTS - 1:
+            time.sleep(CHARGE_SETTLE_SECONDS)
+    log.warning(
+        "charged counts did not settle; manifest cost may be low",
+        extra={"apify_run_id": run.run_id, "expected": expected, "charged": run.charged_event_counts},
+    )
+    return run
 
 
 def build_input(
@@ -164,10 +196,7 @@ def _run_source(
         items = list(gateway.iter_items(run.dataset_id))
         if not run.succeeded and not items:
             raise RuntimeError(f"Apify run {run.run_id} ended with status {run.status}: {run.status_message}")
-        try:
-            run = gateway.refresh(run)  # final charged-event counts for the manifest
-        except Exception:
-            log.warning("could not refresh run stats", extra={"source": source, "apify_run_id": run.run_id})
+        run = settle_charges(gateway, run, items)
         ctx = raw.RunContext(
             project_id=project.project_id,
             source=source,
