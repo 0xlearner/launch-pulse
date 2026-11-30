@@ -11,7 +11,8 @@ select
     d.date_day,
     date_diff('day', (select max(event_date) from {{ ref('events') }} where event_id = 'launch'), d.date_day)
         as days_from_launch,
-    {{ launch_phase("date_diff('day', (select max(event_date) from " ~ ref('events') ~ " where event_id = 'launch'), d.date_day)") }}
+    {% set launch_date = "(select max(event_date) from " ~ ref('events') ~ " where event_id = 'launch')" %}
+    {{ launch_phase("date_diff('day', " ~ launch_date ~ ", d.date_day)") }}
         as launch_phase,
     (
         select arg_max(e.event_id, e.event_date) from {{ ref('events') }} as e where e.event_date <= d.date_day

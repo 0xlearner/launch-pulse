@@ -43,9 +43,12 @@ tiktok_comments as (
 
 unioned as (
     select * from reddit_posts
-    union all select * from reddit_comments
-    union all select * from tiktok_videos
-    union all select * from tiktok_comments
+    union all
+    select * from reddit_comments
+    union all
+    select * from tiktok_videos
+    union all
+    select * from tiktok_comments
 ),
 
 own_relevance as (

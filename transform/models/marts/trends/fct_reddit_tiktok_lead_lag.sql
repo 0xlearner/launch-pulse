@@ -10,7 +10,9 @@ with share as (
 ),
 
 reddit as (select * from share where platform = 'reddit'),
+
 tiktok as (select * from share where platform = 'tiktok'),
+
 lags as (select unnest(range(-{{ max_lag }}, {{ max_lag }} + 1)) as lag_days)
 
 select

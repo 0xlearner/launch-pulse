@@ -1,0 +1,137 @@
+# Scheduled pipeline: Apify ingest → dbt build → freshness → export to R2.
+#
+# OPT-IN. It runs only in a repository that sets the variable PIPELINE_ENABLED=true AND has its own
+# APIFY_TOKEN secret (plus R2 + PII_SALT secrets for real runs). The upstream repository sets neither, so
+# there the schedule is a clean no-op. GitHub does not copy secrets or variables to forks: a fork does
+# nothing until its owner opts in, and then it runs on the fork owner's Apify account. See docs/FORKING.md.
+name: pipeline
+
+on:
+  schedule:
+    - cron: "17 6 * * *" # daily, 06:17 UTC
+  workflow_dispatch:
+    inputs:
+      modes:
+        description: Collection modes, run in order
+        type: choice
+        options: ["daily,reobserve", "daily", "reobserve"]
+        default: "daily,reobserve"
+      budget_profile:
+        description: Item budget (config/budgets.yml)
+        type: choice
+        options: [tiny, standard]
+        default: tiny
+      dry_run:
+        description: Only print Actor inputs and the cost estimate (no Apify runs, no storage needed)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-${{ github.repository }}
+  cancel-in-progress: false # never cancel a run that is already paying for Actor runs
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          ENABLED: ${{ vars.PIPELINE_ENABLED }}
+          HAS_APIFY: ${{ secrets.APIFY_TOKEN != '' }}
+          HAS_R2: ${{ secrets.R2_ACCOUNT_ID != '' && secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' && vars.R2_BUCKET != '' }}
+          HAS_SALT: ${{ secrets.PII_SALT != '' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          if [ "$ENABLED" != "true" ] || [ "$HAS_APIFY" != "true" ]; then
+            echo "::notice::Pipeline not enabled here (needs variable PIPELINE_ENABLED=true and secret APIFY_TOKEN). Nothing to do."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$DRY_RUN" != "true" ] && { [ "$HAS_R2" != "true" ] || [ "$HAS_SALT" != "true" ]; }; then
+            echo "::error::Real runs need R2 storage (secrets R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY; variable R2_BUCKET) and secret PII_SALT. A runner's disk is wiped after the job."
+            exit 1
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: guard
+    if: needs.guard.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+      STORAGE_BACKEND: r2
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+      PII_SALT: ${{ secrets.PII_SALT }}
+      PROJECT_CONFIG: ${{ vars.PROJECT_CONFIG || 'config/projects/gta6.yml' }}
+      BUDGET_PROFILE: ${{ inputs.budget_profile || vars.BUDGET_PROFILE || 'tiny' }}
+      MAX_RUN_COST_USD: ${{ vars.MAX_RUN_COST_USD || '0.25' }}
+      MODES: ${{ inputs.modes || 'daily,reobserve' }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      PIPELINE_RUN_ID: gh-${{ github.run_id }}-${{ github.run_attempt }}
+      UV_LOCKED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install
+        run: uv sync
+
+      - name: Ingest
+        id: ingest
+        run: |
+          flags=()
+          if [ "$DRY_RUN" = "true" ]; then flags+=(--dry-run); fi
+          status=0
+          for mode in ${MODES//,/ }; do
+            echo "::group::ingest --mode $mode"
+            uv run launch-pulse ingest --mode "$mode" "${flags[@]}" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+      # Build even if one source failed: the other source's data and the failure itself (in the
+      # manifests and ops models) are still worth publishing.
+      - name: dbt build + publish results
+        if: ${{ !cancelled() && env.DRY_RUN != 'true' }}
+        run: make transform
+
+      - name: Source freshness
+        if: ${{ !cancelled() && env.DRY_RUN != 'true' }}
+        run: make freshness
+
+      - name: Export marts to R2
+        if: ${{ !cancelled() && env.DRY_RUN != 'true' }}
+        run: make export
+
+      - name: Summary
+        if: ${{ !cancelled() && env.DRY_RUN != 'true' }}
+        run: uv run launch-pulse run-summary --output "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload dbt artifacts
+        if: ${{ !cancelled() && env.DRY_RUN != 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dbt-artifacts-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            transform/target/run_results.json
+            transform/target/sources.json
+            transform/target/manifest.json
+            transform/logs/dbt.log
+          retention-days: 14
+          if-no-files-found: ignore

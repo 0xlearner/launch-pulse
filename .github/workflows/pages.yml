@@ -1,0 +1,83 @@
+# Builds the public site and deploys it to GitHub Pages:
+#   /       landing page (the Evidence dashboard from Phase 8)
+#   /dbt/   dbt docs: model and column docs + the lineage graph from raw Parquet to the dashboard
+# Built from committed data only (no secrets). Deploys in the upstream repo; a fork deploys only if it
+# sets the variable PAGES_ENABLED=true (and enables Pages with source "GitHub Actions").
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: [transform/**, sample_data/**, dashboard/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  STORAGE_BACKEND: local
+  LOCAL_DATA_DIR: sample_data
+  DBT_TARGET: local
+  LP_RAW_ROOT: sample_data
+  UV_LOCKED: "1"
+
+jobs:
+  build:
+    if: ${{ !github.event.repository.fork || vars.PAGES_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install
+        run: uv sync
+
+      - name: dbt build + docs
+        run: |
+          make demo
+          make docs
+
+      - name: Assemble site
+        run: |
+          mkdir -p site/dbt
+          cp transform/target/static_index.html site/dbt/index.html
+          cat > site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en"><head><meta charset="utf-8"><title>launch-pulse</title>
+          <meta name="viewport" content="width=device-width, initial-scale=1"></head>
+          <body style="font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem">
+          <h1>launch-pulse</h1>
+          <p>Reddit and TikTok reactions to a game launch (GTA VI), collected with Apify Actors and modelled with dbt and DuckDB.</p>
+          <p>The dashboard is coming soon. Meanwhile: <a href="dbt/">dbt docs and lineage</a> ·
+          <a href="https://github.com/0xlearner/launch-pulse">source on GitHub</a></p>
+          </body></html>
+          HTML
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

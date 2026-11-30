@@ -107,3 +107,33 @@ def test_export_marts_copies_tables_and_writes_summary(tmp_path):
 
 def test_export_without_warehouse_fails(tmp_path):
     assert export_marts(LocalStorage(tmp_path), tmp_path / "missing.duckdb", "gta6", "run-1") == 1
+
+
+def test_run_summary_reports_runs_rows_and_freshness(tmp_path):
+    from launch_pulse.summary import run_summary
+
+    db = tmp_path / "wh.duckdb"
+    con = duckdb.connect(str(db))
+    con.execute("create schema ops")
+    con.execute(
+        "create table ops.ops_ingestion_runs as select 'run-1' as pipeline_run_id, 'reddit' as source, "
+        "'daily' as collection_mode, 'succeeded' as status, 10 as rows_reported, 10 as rows_in_raw, "
+        "0.01 as charged_cost_usd, 'abc' as apify_run_id"
+    )
+    con.execute(
+        "create table ops.ops_layer_row_counts as select * from (values "
+        "('raw', 'reddit', 'post', 12), ('staging', 'reddit', 'post', 10), ('marts', 'reddit', 'post', 8)) "
+        "as t(layer, platform, content_type, row_count)"
+    )
+    con.execute(
+        "create table ops.ops_source_freshness as select 'reddit' as platform, 'post' as content_type, "
+        "timestamptz '2026-11-30 06:00:00+00' as last_ingested_at, 2.0 as hours_since_ingest, "
+        "'pass' as freshness_status"
+    )
+    con.close()
+    (tmp_path / "run_results.json").write_text(json.dumps(RUN_RESULTS))
+    text = run_summary(db, tmp_path, "run-1")
+    assert "**dbt build:** 1 fail, 1 success" in text
+    assert "| reddit | daily | succeeded | 10 | 10 | 0.01 | abc |" in text
+    assert "| reddit | post | 12 | 10 | 8 |" in text
+    assert "2026-11-30 06:00 UTC" in text

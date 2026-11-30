@@ -74,6 +74,13 @@ def build_parser() -> argparse.ArgumentParser:
     ex.add_argument(
         "--duckdb", type=Path, default=None, help="Warehouse path (default: $LP_DUCKDB_PATH or dbt's)"
     )
+
+    rs = sub.add_parser("run-summary", help="Markdown summary of this pipeline run (Actor runs, dbt, rows)")
+    rs.add_argument("--duckdb", type=Path, default=None, help="Warehouse path (default: dbt's)")
+    rs.add_argument("--target-dir", type=Path, default=Path("transform/target"))
+    rs.add_argument(
+        "--output", type=Path, default=None, help="Append to this file (e.g. $GITHUB_STEP_SUMMARY)"
+    )
     return parser
 
 
@@ -89,6 +96,22 @@ def main(argv: list[str] | None = None) -> int:
     from launch_pulse.storage import from_settings
 
     settings = Settings.from_env(args.env_file)
+    if args.command == "run-summary":
+        import os
+
+        from launch_pulse.settings import REPO_ROOT
+        from launch_pulse.summary import run_summary
+
+        db = args.duckdb or Path(os.getenv("LP_DUCKDB_PATH") or "transform/target/launch_pulse.duckdb")
+        db = db if db.is_absolute() else REPO_ROOT / db
+        target = args.target_dir if args.target_dir.is_absolute() else REPO_ROOT / args.target_dir
+        text = run_summary(db, target, settings.pipeline_run_id)
+        if args.output:
+            with args.output.open("a") as fh:
+                fh.write(text + "\n")
+        else:
+            print(text)
+        return 0
     buffer = setup_logging(_LAYER.get(args.command, "ingestion"), settings.pipeline_run_id)
     log = logging.getLogger("launch_pulse.cli")
 

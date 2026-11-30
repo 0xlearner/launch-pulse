@@ -7,12 +7,12 @@ DBT = uv run dbt $(1) $(DBT_ARGS)
 # Read .env when present; choose the dbt target + raw root from STORAGE_BACKEND (local | r2).
 UV_ENV := uv run $(if $(wildcard .env),--env-file .env,)
 # One id for every layer of a run (ingest → dbt → publish → export). CI sets it to the GitHub run id.
-_RUN_ID := local-$(shell date -u +%Y%m%dT%H%M%SZ)
+_RUN_ID := $(if $(GITHUB_RUN_ID),gh-$(GITHUB_RUN_ID)-$(or $(GITHUB_RUN_ATTEMPT),1),local-$(shell date -u +%Y%m%dT%H%M%SZ))
 PIPELINE_RUN_ID ?= $(_RUN_ID)
 export PIPELINE_RUN_ID
 DBT_FROM_ENV = $(UV_ENV) sh -c 'case "$$STORAGE_BACKEND" in r2*)  export DBT_TARGET=r2 LP_RAW_ROOT="r2://$$R2_BUCKET";; *) export LP_RAW_ROOT="$${LOCAL_DATA_DIR:-data}";; esac; dbt $(1) $(DBT_ARGS)'
 
-.PHONY: help setup lint test deps demo ingest ingest-dry fixtures check-storage transform freshness export docs dashboard all clean
+.PHONY: help setup lint test deps demo ingest ingest-dry fixtures check-storage transform freshness export docs summary dashboard all clean
 
 help: ## Show targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n",$$1,$$2}'
@@ -21,9 +21,10 @@ setup: ## Install Python deps + pre-commit hooks
 	uv sync
 	uv run pre-commit install
 
-lint: ## ruff + sqlfluff
+lint: deps ## ruff + sqlfluff (sqlfluff compiles the dbt project against sample_data)
 	uv run ruff check .
 	uv run ruff format --check .
+	DBT_TARGET=local LP_RAW_ROOT=sample_data uv run sqlfluff lint transform/models
 
 test: ## Python unit tests (no network)
 	uv run pytest -q
@@ -59,8 +60,11 @@ freshness: ## dbt source freshness (warn > 36 h, error > 72 h since the last lan
 export: ## Export mart + ops tables to Parquet under marts/ (local or R2)
 	$(UV_ENV) launch-pulse export-marts
 
-docs: deps ## dbt docs (lineage graph)
-	$(call DBT_FROM_ENV,docs generate)
+docs: deps ## dbt docs (lineage graph); also a single-file target/static_index.html
+	$(call DBT_FROM_ENV,docs generate --static)
+
+summary: ## Markdown summary of the last run (Actor runs, dbt results, rows per layer, freshness)
+	$(UV_ENV) launch-pulse run-summary
 
 dashboard: ## Build Evidence dashboard
 	cd dashboard && npm ci && npm run sources && npm run build

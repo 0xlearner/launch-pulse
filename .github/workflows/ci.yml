@@ -1,0 +1,78 @@
+# Lint, tests and the full dbt build on the committed, anonymised sample data.
+# Uses no secrets and makes no Apify calls, so it is safe for pull requests from forks.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  STORAGE_BACKEND: local
+  LOCAL_DATA_DIR: sample_data
+  DBT_TARGET: local
+  LP_RAW_ROOT: sample_data
+  UV_LOCKED: "1"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install
+        run: uv sync
+
+      - name: Python lint
+        run: |
+          uv run ruff check --output-format=github .
+          uv run ruff format --check .
+
+      - name: Unit tests
+        run: uv run pytest -q
+
+      - name: Ingestion dry run (no Apify calls, no token)
+        run: uv run launch-pulse ingest --mode daily --dry-run
+
+      - name: dbt deps
+        run: make deps
+
+      - name: SQL lint
+        run: uv run sqlfluff lint transform/models --format github-annotation-native
+
+      - name: dbt build on sample data
+        run: make demo
+
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: uv run launch-pulse run-summary --output "$GITHUB_STEP_SUMMARY"
+
+      - name: dbt docs
+        run: make docs
+
+      - name: Upload dbt artifacts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dbt-artifacts
+          path: |
+            transform/target/run_results.json
+            transform/target/manifest.json
+            transform/target/catalog.json
+          retention-days: 7

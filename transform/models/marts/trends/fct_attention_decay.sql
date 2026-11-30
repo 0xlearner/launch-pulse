@@ -51,7 +51,7 @@ select
     (select sum(volume) from daily as d where d.event_id = p.event_id and d.platform = p.platform) as total_volume_30d,
     (select max(day_offset) from daily as d where d.event_id = p.event_id and d.platform = p.platform)
         as observed_days,
-    exists (
+    exists(
         select 1 from {{ ref('dim_events') }} as o
         where o.event_id != p.event_id and o.event_date > e.event_date and o.event_date <= e.event_date + 7
     ) as is_confounded
