@@ -7,6 +7,7 @@ parsed as (
         native_id as comment_id,
         'reddit:' || native_id as content_id,
         {{ j_str('post_id') }} as post_id,
+        {{ j_str('post_title') }} as post_title,
         'reddit:' || {{ j_str('post_id') }} as parent_content_id,
         {{ j_str('parent_id') }} as parent_fullname,
         {{ j_int('depth') }} as depth,

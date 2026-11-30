@@ -1,0 +1,13 @@
+feature,pattern
+lucia,\blucia\b
+jason,\bjason\b
+vice_city_leonida,\b(vice city|leonida|miami|keys|everglades|grassrivers|port gellhorn|ambrosia)\b
+map_world,\b(map|map size|world|open world|exploration|interiors?|buildings? you can enter)\b
+driving_vehicles,\b(driving|cars?|vehicles?|bikes?|boats?|planes?|helicopters?|handling)\b
+police_wanted,\b(police|cops?|wanted level|wanted system|stars|chase|swat)\b
+combat_weapons,\b(shooting|gunplay|guns?|weapons?|combat|aim(ing)?|melee)\b
+npc_ai,\b(npcs?|pedestrians?|ai|crowds?|npc behaviou?r)\b
+wildlife,\b(animals?|alligators?|gators?|wildlife|birds?|fish(ing)?)\b
+social_media_ingame,\b(in-?game (social media|phone)|bleeter|lifeinvader|phone|livestream)\b
+music_radio,\b(radio|soundtrack|music|songs?|stations?)\b
+physics_animation,\b(physics|animations?|ragdoll|euphoria|water|weather|hurricane|storms?)\b

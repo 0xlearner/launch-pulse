@@ -1,0 +1,21 @@
+version: 2
+
+seeds:
+  - name: events
+    description: Event calendar that anchors before/after and decay analysis. Add a row per new event.
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: event_date
+        data_tests: [not_null]
+  - name: topic_keywords
+    description: "Topic taxonomy: one regex per row (lower-cased text, RE2 syntax). A topic may have several rows."
+  - name: feature_keywords
+    description: Game-feature taxonomy, same format as topic_keywords.
+  - name: sentiment_lexicon_overrides
+    description: >
+      VADER lexicon overrides (valence -4…4): gaming slang VADER misreads, and GTA gameplay vocabulary
+      ("kill", "crime", "gun") neutralised so describing the game isn't scored as hostility.
+    columns:
+      - name: token
+        data_tests: [unique, not_null]

@@ -1,0 +1,11 @@
+topic,pattern
+gameplay,\b(gameplay|mission|missions|heist|heists|side quest|activities|open world|driving|shooting|combat|wanted level|police chase|cops)\b
+gameplay,\b(mechanic|mechanics|controls|physics|npc|npcs|ai)\b
+bugs,\b(bug|bugs|buggy|glitch|glitches|glitched|crash|crashes|crashed|crashing|broken|softlock|save corrupt\w*|t-?pose|clipping|fell through)\b
+graphics,\b(graphics|visuals|lighting|ray ?tracing|textures?|draw distance|pop-?in|reflections?|realistic|photorealistic|looks? (amazing|insane|incredible|stunning|gorgeous|bad|worse|ugly))\b
+graphics,\b(4k|hdr|resolution|upscal\w*|blurry|fidelity)\b
+story,\b(story|storyline|plot|ending|endings|cutscenes?|narrative|writing|characters?|protagonists?|dialogue|spoilers?|lucia|jason)\b
+pricing,\b(price|priced|pricing|\$\s?\d+|\d+\s?dollars?|expensive|overpriced|cheap|worth it|editions?|pre-?orders?|microtransactions?|shark cards?|refund)\b
+performance,\b(fps|frame ?rate|30 ?fps|60 ?fps|stutter\w*|lag|laggy|performance|frame drops?|load(ing)? times?|optimi[sz]\w*|base ps5|ps5 pro|series s|series x)\b
+online,\b(gta online|online mode|multiplayer|servers?|co-?op|lobby|lobbies|matchmaking|roleplay|rp server)\b
+release,\b(release|released|release date|launch|launched|delay|delayed|postponed|pushed back|countdown|preload|unlock time)\b

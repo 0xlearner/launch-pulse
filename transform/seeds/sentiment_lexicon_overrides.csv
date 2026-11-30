@@ -1,0 +1,43 @@
+token,valence,note
+sick,2.0,slang: great
+insane,1.5,slang: impressive (VADER default is negative)
+crazy,1.0,slang: impressive
+goated,3.0,slang: greatest
+fire,2.0,slang: great
+peak,2.5,slang: best
+banger,2.5,slang: great
+slaps,2.0,slang: great
+masterpiece,3.2,
+cinema,2.0,slang: great
+mid,-1.5,slang: mediocre
+cooked,-2.0,slang: ruined
+unplayable,-3.0,
+stutter,-2.0,performance complaint
+stuttering,-2.0,performance complaint
+laggy,-2.0,
+crash,-2.0,technical: crash
+crashes,-2.0,technical: crash
+crashing,-2.0,technical: crash
+buggy,-2.5,
+glitchy,-2.0,
+overpriced,-2.5,
+delayed,-1.5,
+copium,-1.0,slang
+trash,-2.5,
+dogshit,-3.0,
+kill,0.0,GTA gameplay vocabulary is not sentiment
+killed,0.0,GTA gameplay vocabulary is not sentiment
+killing,0.0,GTA gameplay vocabulary is not sentiment
+murder,0.0,GTA gameplay vocabulary is not sentiment
+crime,0.0,GTA gameplay vocabulary is not sentiment
+criminal,0.0,GTA gameplay vocabulary is not sentiment
+steal,0.0,GTA gameplay vocabulary is not sentiment
+stole,0.0,GTA gameplay vocabulary is not sentiment
+robbery,0.0,GTA gameplay vocabulary is not sentiment
+heist,0.0,GTA gameplay vocabulary is not sentiment
+gun,0.0,GTA gameplay vocabulary is not sentiment
+guns,0.0,GTA gameplay vocabulary is not sentiment
+shooting,0.0,GTA gameplay vocabulary is not sentiment
+police,0.0,GTA gameplay vocabulary is not sentiment
+wanted,0.0,GTA gameplay vocabulary is not sentiment
+chase,0.0,GTA gameplay vocabulary is not sentiment

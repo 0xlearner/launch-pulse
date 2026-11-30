@@ -14,6 +14,12 @@ clean-targets: ["target", "dbt_packages"]
 vars:
   # Raw root and project come from env (LP_RAW_ROOT, LP_PROJECT_ID); see models/staging/sources.yml.
   pipeline_run_id: "{{ env_var('PIPELINE_RUN_ID', 'local') }}"
+  # Content created before this is out of scope (e.g. fan-made "GTA 6 trailer" clips from 2020).
+  min_created_at: "2023-01-01"
+  # Relevance: site-wide search also returns off-topic posts. Content is relevant if it is in one of these
+  # communities (pattern), its text (or its parent's) matches this pattern, or its parent is relevant.
+  relevance_pattern: '\b(gta ?(6|vi|online|v)?|grand theft auto|rockstar( games)?|lucia|jason|vice city|leonida)\b'
+  relevance_community_pattern: '(gta|grandtheftauto|rockstar|gamingleaksandrumours)'
 
 models:
   launch_pulse:
@@ -33,3 +39,9 @@ models:
 seeds:
   launch_pulse:
     +schema: seeds
+    events:
+      +column_types: {event_date: date}
+    topic_keywords:
+      +quote_columns: false
+    feature_keywords:
+      +quote_columns: false

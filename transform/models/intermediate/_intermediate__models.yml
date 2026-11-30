@@ -1,0 +1,71 @@
+version: 2
+
+models:
+  - name: int_content__unified
+    description: >
+      Every post, comment and video from Reddit and TikTok in one schema: the spine of all analysis.
+      Excludes content created before var `min_created_at` (fan-made "GTA 6" clips from before the reveal).
+    columns:
+      - name: content_id
+        description: "`<platform>:<native id>`."
+        data_tests: [unique, not_null]
+      - name: platform
+        data_tests:
+          - accepted_values:
+              arguments: {values: [reddit, tiktok]}
+      - name: content_type
+        data_tests:
+          - accepted_values:
+              arguments: {values: [post, comment, video]}
+      - name: created_at
+        data_tests: [not_null]
+      - name: is_relevant
+        description: >
+          In a GTA community, or the text/parent text/hashtags match var `relevance_pattern`, or the parent
+          is relevant. Site-wide search also returns off-topic posts; analysis marts keep relevant rows only.
+        data_tests: [not_null]
+      - name: days_from_launch
+        description: Days between creation and the `launch` event (negative = before launch).
+      - name: likes
+        description: Reddit score or TikTok likes.
+      - name: replies
+        description: Reddit comment count, TikTok comment count (videos) or reply count (comments).
+
+  - name: int_content__topics
+    description: Content × topic (multi-label) from the regex patterns in seed `topic_keywords`.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [content_id, topic]
+    columns:
+      - name: content_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('int_content__unified'), field: content_id}
+
+  - name: int_content__features
+    description: Content × game feature (multi-label) from seed `feature_keywords`.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [content_id, feature]
+
+  - name: int_content__sentiment
+    description: >
+      VADER compound sentiment (-1…1) per content row with the domain lexicon overrides. Labels:
+      positive ≥ 0.05, negative ≤ -0.05, otherwise neutral. Non-English TikTok comments are not scored.
+    columns:
+      - name: content_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: ref('int_content__unified'), field: content_id}
+      - name: sentiment_compound
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments: {min_value: -1, max_value: 1}
+      - name: sentiment_label
+        data_tests:
+          - accepted_values:
+              arguments: {values: [positive, neutral, negative]}

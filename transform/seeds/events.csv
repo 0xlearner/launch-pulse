@@ -1,0 +1,9 @@
+event_date,event_id,event_type,description,confidence
+2023-12-04,trailer_1,marketing,Trailer 1 (released early after a leak),high
+2025-05-02,delay_1,delay,Delay announced: fall 2025 to 26 May 2026,high
+2025-05-06,trailer_2,marketing,Trailer 2,high
+2025-11-06,delay_2,delay,Delay announced: 26 May 2026 to 19 Nov 2026,high
+2026-06-25,preorders_open,commercial,Pre-orders open (reported),medium
+2026-11-13,patch_01_002_000,patch,Pre-launch patch 01.002.000 (reported),medium
+2026-11-16,patch_01_002_001,patch,Patch 01.002.001 (reported),medium
+2026-11-19,launch,launch,Launch on PS5 and Xbox Series X|S,high
