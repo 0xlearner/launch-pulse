@@ -73,6 +73,7 @@ jobs:
       R2_BUCKET: ${{ vars.R2_BUCKET }}
       PII_SALT: ${{ secrets.PII_SALT }}
       PROJECT_CONFIG: ${{ vars.PROJECT_CONFIG || 'config/projects/gta6.yml' }}
+      LP_PROJECT_ID: ${{ vars.PROJECT_ID || 'gta6' }} # must match project_id in PROJECT_CONFIG
       BUDGET_PROFILE: ${{ inputs.budget_profile || vars.BUDGET_PROFILE || 'tiny' }}
       MAX_RUN_COST_USD: ${{ vars.MAX_RUN_COST_USD || '0.25' }}
       MODES: ${{ inputs.modes || 'daily,reobserve' }}

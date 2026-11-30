@@ -5,7 +5,7 @@ that id is `gh-<run id>-<attempt>`. Locally, `make` sets one per invocation (`lo
 
 | Layer | What it records | Where (local `data/` or R2 bucket) |
 |---|---|---|
-| Ingestion | One manifest per Apify run: status, rows per entity, estimated vs charged cost, the exact input, labels (backfill step) | `_manifests/project=…/date=…/<apify run id>.json` |
+| Ingestion | One manifest per Apify run: status, rows per entity, estimated vs charged cost, the exact input, labels (backfill step) | `_manifests/project=…/pipeline_run_id=…/<source>-<mode>-<apify run id>.json` |
 | Ingestion | Lineage columns on every raw row: `_apify_run_id`, `_pipeline_run_id`, `_input_hash`, `_collection_mode`, `_ingested_at` | `raw/…/run_id=<apify run id>/part-0.parquet` |
 | Transform | One row per dbt node per build: status, duration, failures, what a test checks | `_ops/dbt_runs/project=…/date=…/<invocation id>.parquet` |
 | Export | Which tables were published, row counts, by which run | `marts/project=…/_export.json` |

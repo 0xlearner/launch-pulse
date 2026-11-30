@@ -20,7 +20,10 @@ models:
       - {name: author_id, data_type: varchar, description: Salted pseudonym.}
       - {name: created_at, data_type: "timestamp with time zone"}
       - {name: created_date, data_type: date}
-      - {name: days_from_launch, data_type: bigint}
+      - name: days_from_launch
+        data_type: bigint
+        description: Null would mean the events seed has no `launch` event.
+        data_tests: [not_null]
       - name: launch_phase
         data_type: varchar
         data_tests:
