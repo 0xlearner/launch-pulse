@@ -19,3 +19,13 @@ seeds:
     columns:
       - name: token
         data_tests: [unique, not_null]
+  - name: sentiment_gold
+    description: >
+      Labelled evaluation set: 200 relevant texts (110 Reddit, 90 TikTok; posts, comments, videos) sampled
+      deterministically from the backfill, labelled positive / neutral / negative by the overall sentiment
+      the author expresses (jokes, questions, news and promo = neutral). @handles scrubbed.
+    columns:
+      - name: label
+        data_tests:
+          - accepted_values:
+              arguments: {values: [positive, neutral, negative]}

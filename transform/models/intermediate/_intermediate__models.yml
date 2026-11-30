@@ -53,7 +53,8 @@ models:
   - name: int_content__sentiment
     description: >
       VADER compound sentiment (-1…1) per content row with the domain lexicon overrides. Labels:
-      positive ≥ 0.05, negative ≤ -0.05, otherwise neutral. Non-English TikTok comments are not scored.
+      positive ≥ 0.3, negative ≤ -0.3, otherwise neutral (band chosen on the labelled set, see
+      ops_sentiment_accuracy). Non-English TikTok comments are not scored.
     columns:
       - name: content_id
         data_tests:
@@ -69,3 +70,8 @@ models:
         data_tests:
           - accepted_values:
               arguments: {values: [positive, neutral, negative]}
+
+  - name: int_sentiment_gold_eval
+    description: >
+      The labelled evaluation set (seed sentiment_gold) scored by the production scorer (`predicted`)
+      and by plain VADER without the domain lexicon (`predicted_baseline`).
