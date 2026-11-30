@@ -135,3 +135,45 @@ def test_charged_cost_maps_start_event_and_flags_unknown_events():
     prices = {"start": 0.001, "video": 0.00018, "comment": 0.00006}
     assert charged_cost({"apify-actor-start": 1, "video": 30, "comment": 30, "sound": 0}, prices) == 0.0082
     assert charged_cost({"mystery": 1}, prices) is None
+
+
+def test_failed_run_with_rows_is_kept_as_partial(settings):
+    gw = FakeGateway({"nextgensda/reddit-scraper": REDDIT_ITEMS}, status="FAILED")
+    storage = LocalStorage(settings.local_data_dir)
+    assert ingest(settings, "daily", ["reddit"], gateway=gw, storage=storage) == 0
+    m = json.loads(next(settings.local_data_dir.glob("_manifests/**/*.json")).read_text())
+    assert m["status"] == "partial" and m["rows_total"] == 3
+    assert list(settings.local_data_dir.glob("raw/**/*.parquet"))
+
+
+def test_gateway_refreshes_token_on_401(monkeypatch):
+    from apify_client.errors import UnauthorizedError
+
+    from launch_pulse import runner
+
+    class Expired(UnauthorizedError):  # the real error needs an HTTP response to construct
+        def __new__(cls):
+            return Exception.__new__(cls)
+
+        def __init__(self):
+            Exception.__init__(self, "401")
+
+    tokens = iter(["old", "new"])
+    made = []
+
+    class FakeClient:
+        def __init__(self, token):
+            self.token = token
+            made.append(token)
+
+    import apify_client
+
+    monkeypatch.setattr(apify_client, "ApifyClient", FakeClient)
+    gw = runner.ApifyGateway(lambda: next(tokens))
+
+    def op(client):
+        if client.token == "old":
+            raise Expired()
+        return "ok"
+
+    assert gw._auth(op) == "ok" and made == ["old", "new"]

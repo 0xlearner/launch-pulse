@@ -48,12 +48,19 @@ def build_parser() -> argparse.ArgumentParser:
     bf = sub.add_parser("backfill", help="Run a planned, budget-guarded historical backfill")
     bf.add_argument("--plan", type=Path, default=Path("config/backfill/gta6.yml"))
     bf.add_argument("--dry-run", action="store_true", help="Show steps + worst-case cost; no Apify calls")
+    bf.add_argument("--retry-partial", action="store_true", help="Re-run steps that ended partial")
     bf.add_argument(
         "--only",
         type=lambda v: [x.strip() for x in v.split(",") if x.strip()],
         default=None,
         help="Comma list of step ids",
     )
+
+    ad = sub.add_parser("adopt-run", help="Land an existing Apify run as a backfill step (no new run)")
+    ad.add_argument("--plan", type=Path, default=Path("config/backfill/gta6.yml"))
+    ad.add_argument("--step", required=True, help="Plan step id")
+    ad.add_argument("--run-id", required=True, help="Apify run id")
+    ad.add_argument("--force", action="store_true", help="Adopt even if the run input differs from the plan")
 
     fx = sub.add_parser("make-fixtures", help="Anonymise the latest fixture runs into sample_data/")
     fx.add_argument(
@@ -103,10 +110,21 @@ def main(argv: list[str] | None = None) -> int:
         from launch_pulse.settings import REPO_ROOT as ROOT
 
         plan = args.plan if args.plan.is_absolute() else ROOT / args.plan
-        code = run_backfill(settings, plan, dry_run=args.dry_run, only=args.only)
+        code = run_backfill(
+            settings, plan, dry_run=args.dry_run, only=args.only, retry_partial=args.retry_partial
+        )
         if not args.dry_run:
             project_id = load_project(settings.project_config).project_id
             upload_log(from_settings(settings), settings, project_id, buffer.lines)
+        return code
+    if args.command == "adopt-run":
+        from launch_pulse.backfill import adopt_run
+        from launch_pulse.settings import REPO_ROOT as ROOT
+
+        plan = args.plan if args.plan.is_absolute() else ROOT / args.plan
+        code = adopt_run(settings, plan, args.step, args.run_id, force=args.force)
+        project_id = load_project(settings.project_config).project_id
+        upload_log(from_settings(settings), settings, project_id, buffer.lines)
         return code
     if args.command == "make-fixtures":
         from launch_pulse.fixtures import build_fixtures

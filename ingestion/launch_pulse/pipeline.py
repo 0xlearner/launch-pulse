@@ -123,6 +123,7 @@ def _run_source(
     allow_empty: bool,
     labels: dict[str, Any] | None = None,
     max_run_cost_usd: float | None = None,
+    adopt_run_id: str | None = None,
 ) -> bool:
     cap = s.max_run_cost_usd if max_run_cost_usd is None else max_run_cost_usd
     ihash = raw.input_hash(run_input)
@@ -146,7 +147,8 @@ def _run_source(
             "actor run starting",
             extra={"source": source, "actor": spec.actor_id, "input_hash": ihash, **(labels or {})},
         )
-        run = gateway.call(spec, run_input, cap)
+        # adopt = salvage a run that already happened; it never starts the Actor
+        run = gateway.wait(adopt_run_id) if adopt_run_id else gateway.call(spec, run_input, cap)
         log.info(
             "actor run finished",
             extra={
@@ -157,10 +159,11 @@ def _run_source(
                 "charged_events": run.charged_event_counts,
             },
         )
-        if not run.succeeded or not run.dataset_id:
-            raise RuntimeError(f"Apify run {run.run_id} ended with status {run.status}")
-
+        if not run.dataset_id:
+            raise RuntimeError(f"Apify run {run.run_id} ended with status {run.status} and no dataset")
         items = list(gateway.iter_items(run.dataset_id))
+        if not run.succeeded and not items:
+            raise RuntimeError(f"Apify run {run.run_id} ended with status {run.status}: {run.status_message}")
         try:
             run = gateway.refresh(run)  # final charged-event counts for the manifest
         except Exception:
@@ -193,7 +196,13 @@ def _run_source(
                 },
             )
 
-        status = "succeeded" if items else "empty"
+        # A run that failed after delivering rows is still paid for: keep its data, flag it `partial`.
+        status = ("succeeded" if run.succeeded else "partial") if items else "empty"
+        if status == "partial":
+            log.warning(
+                "actor run failed after delivering rows; keeping them as partial",
+                extra={"source": source, "apify_run_id": run.run_id, "status_message": run.status_message},
+            )
         m = manifest.build(**common, status=status, run=run, rows_by_entity=rows_by_entity, files=files)
         storage.write_bytes(
             manifest.manifest_key(project.project_id, s.pipeline_run_id, source, mode, run.run_id),
@@ -294,7 +303,7 @@ def ingest(
             raise SystemExit(
                 "No Apify token. Set APIFY_TOKEN (CI) or run `apify login` locally (see .env.example)."
             )
-        gateway = ApifyGateway(token)
+        gateway = ApifyGateway(lambda: resolve_apify_token(s))
 
     for source, run_input, est in plans:
         ok &= _run_source(

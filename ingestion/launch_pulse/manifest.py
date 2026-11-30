@@ -71,7 +71,7 @@ def build(
         "actor_id": actor_id,
         "budget_profile": budget_profile,
         "labels": labels or {},  # e.g. backfill plan / window id
-        "status": status,  # succeeded | empty | failed | aborted
+        "status": status,  # succeeded | partial | empty | failed
         "error": error,
         "apify_run": asdict(run) if run else None,
         "duration_secs": duration,

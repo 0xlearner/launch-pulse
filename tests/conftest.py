@@ -52,6 +52,9 @@ class FakeGateway:
         self.status = status
         self.calls: list[tuple[str, dict[str, Any], float]] = []
         self.refreshed: list[str] = []
+        self.waited: list[str] = []
+        self.stored_input: dict[str, Any] | None = None
+        self.adopt_dataset: str | None = None
 
     def call(self, spec: ActorSpec, run_input: dict[str, Any], max_total_charge_usd: float) -> RunResult:
         self.calls.append((spec.actor_id, run_input, max_total_charge_usd))
@@ -68,6 +71,22 @@ class FakeGateway:
 
     def iter_items(self, dataset_id: str) -> Iterator[dict[str, Any]]:
         yield from self.items_by_actor.get(dataset_id, [])
+
+    def wait(self, run_id: str) -> RunResult:
+        self.waited.append(run_id)
+        now = dt.datetime.now(dt.UTC)
+        return RunResult(
+            run_id=run_id,
+            status=self.status,
+            dataset_id=self.adopt_dataset,
+            started_at=now,
+            finished_at=now,
+            usage_total_usd=0.01,
+            charged_event_counts={},
+        )
+
+    def get_input(self, run_id: str) -> dict[str, Any] | None:
+        return self.stored_input
 
     def refresh(self, result: RunResult) -> RunResult:
         self.refreshed.append(result.run_id)

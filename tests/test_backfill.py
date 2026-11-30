@@ -99,3 +99,43 @@ def test_only_selects_steps(settings, tmp_path):
 
 def test_project_fixture_loads():
     assert load_project(REPO_ROOT / "config/projects/gta6.yml").project_id == "gta6"
+
+
+def test_partial_step_is_not_repaid_unless_retry_partial(settings, tmp_path):
+    plan = _small_plan(tmp_path)
+    storage = LocalStorage(settings.local_data_dir)
+    gw = FakeGateway({"nextgensda/reddit-scraper": [{"dataType": "post", "id": "p1"}]}, status="FAILED")
+    run_backfill(settings, plan, only=["w1"], gateway=gw, storage=storage)
+    gw2 = _gw()
+    assert run_backfill(settings, plan, only=["w1"], gateway=gw2, storage=storage) == 0
+    assert gw2.calls == []
+    gw3 = _gw()
+    assert run_backfill(settings, plan, only=["w1"], retry_partial=True, gateway=gw3, storage=storage) == 0
+    assert len(gw3.calls) == 1
+
+
+def test_adopt_run_lands_data_without_starting_actor(settings, tmp_path):
+    from launch_pulse.backfill import adopt_run, completed_runs
+
+    plan = _small_plan(tmp_path)
+    storage = LocalStorage(settings.local_data_dir)
+    step = next(
+        s
+        for s in build_steps(
+            load_plan(plan),
+            load_project(REPO_ROOT / "config/projects/gta6.yml"),
+            load_actors(REPO_ROOT / "config/actors.yml"),
+        )
+        if s.step_id == "w1"
+    )
+    gw = _gw()
+    gw.stored_input = step.run_input
+    gw.adopt_dataset = "nextgensda/reddit-scraper"
+    assert adopt_run(settings, plan, "w1", "RUN123", gateway=gw, storage=storage) == 0
+    assert gw.calls == [] and gw.waited == ["RUN123"]
+    done = completed_runs(settings, storage, "gta6", "test-plan")
+    assert done[step.input_hash]["status"] == "succeeded"
+
+    # a run started with a different input is refused
+    gw.stored_input = step.run_input | {"maxItems": 1}
+    assert adopt_run(settings, plan, "w1", "RUN999", gateway=gw, storage=storage) == 1

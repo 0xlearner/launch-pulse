@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Iterator
+import logging
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Protocol
 
 from launch_pulse.config import ActorSpec
+
+log = logging.getLogger("launch_pulse.runner")
 
 
 @dataclass(frozen=True)
@@ -21,6 +24,7 @@ class RunResult:
     usage_total_usd: float | None
     charged_event_counts: dict[str, int] = field(default_factory=dict)
     build_number: str | None = None
+    status_message: str | None = None
     console_url: str | None = None
 
     @property
@@ -32,6 +36,10 @@ class ActorGateway(Protocol):
     def call(self, spec: ActorSpec, run_input: dict[str, Any], max_total_charge_usd: float) -> RunResult: ...
 
     def iter_items(self, dataset_id: str) -> Iterator[dict[str, Any]]: ...
+
+    def wait(self, run_id: str) -> RunResult: ...
+
+    def get_input(self, run_id: str) -> dict[str, Any] | None: ...
 
     def refresh(self, result: RunResult) -> RunResult: ...
 
@@ -63,31 +71,78 @@ def _to_result(run: Any) -> RunResult:
         charged_event_counts={str(k): int(v) for k, v in counts.items() if v is not None},
         build_number=run.build_number,
         console_url=getattr(run, "console_url", None),
+        status_message=getattr(run, "status_message", None),
     )
 
 
+TERMINAL_STATUSES = {"SUCCEEDED", "FAILED", "ABORTED", "TIMED-OUT", "TIMED_OUT"}
+POLL_SECONDS = 60
+
+
 class ApifyGateway:
-    def __init__(self, token: str):
+    """apify-client wrapper that survives token expiry.
+
+    The Apify CLI login hands out short-lived session tokens (about 30 minutes). So the run is started
+    and then polled in short waits, and any 401 makes us ask `token_provider` for a fresh token and retry.
+    """
+
+    def __init__(self, token_provider: Callable[[], str | None]):
+        self._token_provider = token_provider
+        self._client = self._new_client()
+
+    def _new_client(self):
         from apify_client import ApifyClient
 
-        self._client = ApifyClient(token)
+        token = self._token_provider()
+        if not token:
+            raise RuntimeError("no Apify token available")
+        return ApifyClient(token)
+
+    def _auth(self, fn: Callable[[Any], Any]) -> Any:
+        from apify_client.errors import UnauthorizedError
+
+        try:
+            return fn(self._client)
+        except UnauthorizedError:
+            log.info("Apify token rejected; fetching a fresh one and retrying")
+            self._client = self._new_client()
+            return fn(self._client)
 
     def call(self, spec: ActorSpec, run_input: dict[str, Any], max_total_charge_usd: float) -> RunResult:
-        run = self._client.actor(spec.actor_id).call(
-            run_input=run_input,
-            memory_mbytes=spec.memory_mbytes,
-            run_timeout=dt.timedelta(seconds=spec.timeout_secs),
-            max_total_charge_usd=Decimal(str(platform_charge_cap(max_total_charge_usd))),
-            logger=None,
+        run = self._auth(
+            lambda c: c.actor(spec.actor_id).start(
+                run_input=run_input,
+                memory_mbytes=spec.memory_mbytes,
+                run_timeout=dt.timedelta(seconds=spec.timeout_secs),
+                max_total_charge_usd=Decimal(str(platform_charge_cap(max_total_charge_usd))),
+            )
         )
+        log.info("actor run started", extra={"apify_run_id": run.id, "actor": spec.actor_id})
+        return self.wait(run.id)
+
+    def wait(self, run_id: str) -> RunResult:
+        while True:
+            run = self._auth(
+                lambda c: c.run(run_id).wait_for_finish(wait_duration=dt.timedelta(seconds=POLL_SECONDS))
+            )
+            if run is not None and _enum_str(run.status) in TERMINAL_STATUSES:
+                return _to_result(run)
+
+    def get(self, run_id: str) -> RunResult:
+        run = self._auth(lambda c: c.run(run_id).get())
         if run is None:
-            raise RuntimeError(f"{spec.actor_id}: run did not finish (no run returned)")
+            raise RuntimeError(f"Apify run {run_id} not found")
         return _to_result(run)
+
+    def get_input(self, run_id: str) -> dict[str, Any] | None:
+        run = self._auth(lambda c: c.run(run_id).get())
+        record = self._auth(lambda c: c.key_value_store(run.default_key_value_store_id).get_record("INPUT"))
+        return (record or {}).get("value")
 
     def refresh(self, result: RunResult) -> RunResult:
         """Re-read the run. Charged event counts settle a few seconds after the run returns."""
-        run = self._client.run(result.run_id).get()
-        return _to_result(run) if run is not None else result
+        return self.get(result.run_id)
 
     def iter_items(self, dataset_id: str) -> Iterator[dict[str, Any]]:
-        yield from self._client.dataset(dataset_id).iterate_items(clean=True)
+        items = self._auth(lambda c: list(c.dataset(dataset_id).iterate_items(clean=True)))
+        yield from items
