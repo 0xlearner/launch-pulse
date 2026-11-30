@@ -51,6 +51,7 @@ class FakeGateway:
         self.items_by_actor = items_by_actor
         self.status = status
         self.calls: list[tuple[str, dict[str, Any], float]] = []
+        self.refreshed: list[str] = []
 
     def call(self, spec: ActorSpec, run_input: dict[str, Any], max_total_charge_usd: float) -> RunResult:
         self.calls.append((spec.actor_id, run_input, max_total_charge_usd))
@@ -62,8 +63,12 @@ class FakeGateway:
             started_at=now - dt.timedelta(seconds=30),
             finished_at=now,
             usage_total_usd=0.01,
-            charged_event_counts={"post": 2},
+            charged_event_counts={},  # stale at return time, like the real API
         )
 
     def iter_items(self, dataset_id: str) -> Iterator[dict[str, Any]]:
         yield from self.items_by_actor.get(dataset_id, [])
+
+    def refresh(self, result: RunResult) -> RunResult:
+        self.refreshed.append(result.run_id)
+        return dataclasses.replace(result, charged_event_counts={"post": 2})

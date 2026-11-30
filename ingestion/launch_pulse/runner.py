@@ -33,6 +33,8 @@ class ActorGateway(Protocol):
 
     def iter_items(self, dataset_id: str) -> Iterator[dict[str, Any]]: ...
 
+    def refresh(self, result: RunResult) -> RunResult: ...
+
 
 # Apify rejects a maxTotalChargeUsd below this. Our own, lower MAX_RUN_COST_USD is enforced before the
 # run (worst-case estimate) and by maxItems in the input; the platform cap is the backstop.
@@ -45,6 +47,23 @@ def platform_charge_cap(max_run_cost_usd: float) -> float:
 
 def _enum_str(value: Any) -> str:
     return str(getattr(value, "value", value))
+
+
+def _to_result(run: Any) -> RunResult:
+    counts = run.charged_event_counts or {}
+    if not isinstance(counts, dict):
+        counts = counts.model_dump() if hasattr(counts, "model_dump") else dict(counts)
+    return RunResult(
+        run_id=run.id,
+        status=_enum_str(run.status),
+        dataset_id=run.default_dataset_id,
+        started_at=run.started_at,
+        finished_at=run.finished_at,
+        usage_total_usd=float(run.usage_total_usd) if run.usage_total_usd is not None else None,
+        charged_event_counts={str(k): int(v) for k, v in counts.items() if v is not None},
+        build_number=run.build_number,
+        console_url=getattr(run, "console_url", None),
+    )
 
 
 class ApifyGateway:
@@ -63,20 +82,12 @@ class ApifyGateway:
         )
         if run is None:
             raise RuntimeError(f"{spec.actor_id}: run did not finish (no run returned)")
-        counts = run.charged_event_counts or {}
-        if not isinstance(counts, dict):
-            counts = counts.model_dump() if hasattr(counts, "model_dump") else dict(counts)
-        return RunResult(
-            run_id=run.id,
-            status=_enum_str(run.status),
-            dataset_id=run.default_dataset_id,
-            started_at=run.started_at,
-            finished_at=run.finished_at,
-            usage_total_usd=float(run.usage_total_usd) if run.usage_total_usd is not None else None,
-            charged_event_counts={str(k): int(v) for k, v in counts.items() if v is not None},
-            build_number=run.build_number,
-            console_url=getattr(run, "console_url", None),
-        )
+        return _to_result(run)
+
+    def refresh(self, result: RunResult) -> RunResult:
+        """Re-read the run. Charged event counts settle a few seconds after the run returns."""
+        run = self._client.run(result.run_id).get()
+        return _to_result(run) if run is not None else result
 
     def iter_items(self, dataset_id: str) -> Iterator[dict[str, Any]]:
         yield from self._client.dataset(dataset_id).iterate_items(clean=True)

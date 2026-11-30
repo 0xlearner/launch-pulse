@@ -154,6 +154,10 @@ def _run_source(
             raise RuntimeError(f"Apify run {run.run_id} ended with status {run.status}")
 
         items = list(gateway.iter_items(run.dataset_id))
+        try:
+            run = gateway.refresh(run)  # final charged-event counts for the manifest
+        except Exception:
+            log.warning("could not refresh run stats", extra={"source": source, "apify_run_id": run.run_id})
         ctx = raw.RunContext(
             project_id=project.project_id,
             source=source,
