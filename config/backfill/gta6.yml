@@ -85,6 +85,62 @@ reddit_windows:
     comments: 1200
     comments_per_post: 4
 
+  # --- Keyword variants for the older windows (added 2026-11-30) -------------------------------------
+  # With `top` and a window years back, Reddit only exposes ~the top 1,000 posts of a subreddit and the
+  # top ~250 results per search, so a window returns only posts that made those lists. More keyword
+  # variants reach more posts. Search-only: the subreddit listings for these windows were already read.
+  - id: trailer_1_more
+    start: 2023-12-01
+    end: 2023-12-18
+    events: [trailer_1]
+    queries: ["GTA 6 trailer reaction", "GTA 6 Lucia", "GTA 6 Vice City", "GTA 6 trailer leak", "GTA VI reveal", "GTA 6 2025 release"]
+    subreddits: []
+    sort: top
+    search_sort: top
+    timeframe: all
+    posts: 150
+    comments: 450
+    comments_per_post: 3
+
+  - id: delay_1_trailer_2_more
+    start: 2025-04-28
+    end: 2025-05-20
+    events: [delay_1, trailer_2]
+    queries: ["GTA 6 second trailer", "GTA 6 Jason", "GTA 6 delayed 2026", "Rockstar delay", "GTA 6 screenshots", "Take-Two GTA 6"]
+    subreddits: []
+    sort: top
+    search_sort: top
+    timeframe: all
+    posts: 150
+    comments: 450
+    comments_per_post: 3
+
+  - id: delay_2_more
+    start: 2025-11-03
+    end: 2025-11-17
+    events: [delay_2]
+    queries: ["GTA 6 November", "GTA 6 delay reaction", "Take-Two earnings GTA", "GTA 6 2026 release", "GTA 6 pushed back"]
+    subreddits: []
+    sort: top
+    search_sort: top
+    timeframe: all
+    posts: 150
+    comments: 450
+    comments_per_post: 3
+
+  - id: preorders_more
+    start: 2026-06-20
+    end: 2026-07-05
+    events: [preorders_open]
+    queries: ["GTA 6 preorder", "GTA 6 trailer 3", "GTA 6 special edition", "GTA 6 PS5 bundle", "GTA 6 70 dollars"]
+    subreddits: []
+    sort: top
+    search_sort: top
+    timeframe: all
+    posts: 150
+    comments: 450
+    comments_per_post: 3
+
 tiktok_runs:
   - id: tt_alltime_events       # trailer/delay-era virals (any date, most liked)
     queries: ["gta 6 trailer", "gta 6 trailer reaction", "gta 6 trailer 2", "gta 6 delayed", "gta 6 delay reaction"]

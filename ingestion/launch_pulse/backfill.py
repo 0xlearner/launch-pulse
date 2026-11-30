@@ -50,6 +50,9 @@ class RedditWindow(_Strict):
     posts: int = Field(ge=1)
     comments: int = Field(ge=0)
     comments_per_post: int = Field(ge=0)
+    # None = the project's subreddits. [] = search only (e.g. extra keyword variants for a window whose
+    # subreddit listings were already collected: they would just return the same top posts again).
+    subreddits: list[str] | None = None
 
     @model_validator(mode="after")
     def _order(self) -> RedditWindow:
@@ -117,6 +120,9 @@ def _reddit_input(project: ProjectConfig, w: RedditWindow) -> dict[str, Any]:
         reddit=RedditBudget(posts=w.posts, comments=w.comments, comments_per_post=w.comments_per_post),
         tiktok=_NO_TIKTOK,
     )
+    if w.subreddits is not None:
+        reddit = project.reddit.model_copy(update={"subreddits": list(w.subreddits)})
+        project = project.model_copy(update={"reddit": reddit})
     inp = reddit_input(project, profile, "backfill", Window(w.start, w.end, tuple(w.queries)))
     return inp | {"sort": w.sort, "searchSort": w.search_sort, "timeframe": w.timeframe}
 

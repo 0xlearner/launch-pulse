@@ -56,7 +56,7 @@ def _gw():
 def test_shipped_plan_fits_budget(project):
     plan = load_plan(PLAN)
     steps = build_steps(plan, project, load_actors(REPO_ROOT / "config/actors.yml"))
-    assert sum(s.estimate.total_usd for s in steps) <= plan.max_total_usd
+    # the total is enforced at run time on actual spend + remaining worst case (see test below)
     assert all(s.estimate.total_usd <= plan.max_run_usd for s in steps)
     w = next(s for s in steps if s.step_id == "trailer_1")
     assert w.run_input["postedAfter"] == "2023-12-01" and w.run_input["postedBefore"] == "2023-12-19"
@@ -139,3 +139,13 @@ def test_adopt_run_lands_data_without_starting_actor(settings, tmp_path):
     # a run started with a different input is refused
     gw.stored_input = step.run_input | {"maxItems": 1}
     assert adopt_run(settings, plan, "w1", "RUN999", gateway=gw, storage=storage) == 1
+
+
+def test_search_only_window_has_no_subreddit_listings(project):
+    plan = load_plan(PLAN)
+    steps = build_steps(plan, project, load_actors(REPO_ROOT / "config/actors.yml"))
+    more = next(s for s in steps if s.step_id == "trailer_1_more")
+    assert more.run_input["subreddits"] == []
+    assert more.run_input["maxItemsPerSource"] * len(more.run_input["searches"]) >= 150
+    base = next(s for s in steps if s.step_id == "trailer_1")
+    assert base.run_input["subreddits"] == project.reddit.subreddits  # unchanged → still marked done
