@@ -44,6 +44,11 @@ def build_parser() -> argparse.ArgumentParser:
     ingest.add_argument("--allow-empty", action="store_true", help="Don't fail when an Actor returns 0 rows")
 
     sub.add_parser("check-storage", help="Verify the configured storage end to end")
+
+    fx = sub.add_parser("make-fixtures", help="Anonymise the latest fixture runs into sample_data/")
+    fx.add_argument(
+        "--dest", type=Path, default=Path("sample_data"), help="Output dir (default: sample_data)"
+    )
     return parser
 
 
@@ -83,6 +88,15 @@ def main(argv: list[str] | None = None) -> int:
         from launch_pulse.healthcheck import check_storage
 
         return 0 if check_storage(settings, from_settings(settings)) else 1
+    if args.command == "make-fixtures":
+        from launch_pulse.fixtures import build_fixtures
+        from launch_pulse.settings import REPO_ROOT
+        from launch_pulse.storage import LocalStorage
+
+        dest = args.dest if args.dest.is_absolute() else REPO_ROOT / args.dest
+        project_id = load_project(settings.project_config).project_id
+        build_fixtures(settings, from_settings(settings), LocalStorage(dest), project_id)
+        return 0
     return 1
 
 

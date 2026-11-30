@@ -4,7 +4,7 @@ MODE ?= daily
 SOURCES ?= reddit,tiktok
 DBT := uv run dbt --project-dir transform --profiles-dir transform
 
-.PHONY: help setup lint test demo ingest ingest-dry transform docs dashboard all clean
+.PHONY: help setup lint test demo ingest ingest-dry fixtures check-storage transform docs dashboard all clean
 
 help: ## Show targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n",$$1,$$2}'
@@ -29,6 +29,14 @@ ingest-dry: ## Print Actor inputs + cost estimate, no Apify calls
 
 ingest: ## Run Apify Actors (uses YOUR APIFY_TOKEN)
 	uv run launch-pulse ingest --mode $(MODE) --sources $(SOURCES)
+
+fixtures: ## Live fixture run (≈$0.05, YOUR account) + anonymise into sample_data/
+	BUDGET_PROFILE=fixture uv run launch-pulse ingest --mode fixture
+	rm -rf sample_data/raw sample_data/_manifests
+	uv run launch-pulse make-fixtures
+
+check-storage: ## Verify local/R2 storage end to end
+	uv run launch-pulse check-storage
 
 transform: ## dbt build (models + tests)
 	$(DBT) build

@@ -35,6 +35,7 @@ class Settings:
     r2_access_key_id: str | None
     r2_secret_access_key: str | None
     r2_bucket: str | None
+    pii_salt: str | None
     pipeline_run_id: str
 
     @classmethod
@@ -61,5 +62,6 @@ class Settings:
             r2_access_key_id=os.getenv("R2_ACCESS_KEY_ID") or None,
             r2_secret_access_key=os.getenv("R2_SECRET_ACCESS_KEY") or None,
             r2_bucket=os.getenv("R2_BUCKET") or None,
+            pii_salt=os.getenv("PII_SALT") or None,
             pipeline_run_id=os.getenv("PIPELINE_RUN_ID") or _pipeline_run_id(),
         )

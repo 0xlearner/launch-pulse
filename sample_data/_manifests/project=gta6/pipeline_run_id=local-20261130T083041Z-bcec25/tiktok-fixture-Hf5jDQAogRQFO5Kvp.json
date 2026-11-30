@@ -1,0 +1,102 @@
+{
+  "manifest_version": 1,
+  "written_at": "2026-11-30T08:33:58.374291+00:00",
+  "project_id": "gta6",
+  "pipeline_run_id": "local-20261130T083041Z-bcec25",
+  "source": "tiktok",
+  "mode": "fixture",
+  "actor_id": "nextgensda/tiktok-scraper",
+  "budget_profile": "fixture",
+  "status": "succeeded",
+  "error": null,
+  "apify_run": {
+    "run_id": "Hf5jDQAogRQFO5Kvp",
+    "status": "SUCCEEDED",
+    "dataset_id": "K4BvKBYaGtPnaOneF",
+    "started_at": "2026-11-30 08:31:40.208000+00:00",
+    "finished_at": "2026-11-30 08:33:55.398000+00:00",
+    "usage_total_usd": 0.0013757842532859908,
+    "charged_event_counts": {
+      "video": 27,
+      "profile": 0,
+      "comment": 33,
+      "sound": 0,
+      "location": 0,
+      "product": 0,
+      "apify-actor-start": 1
+    },
+    "build_number": "0.1.10",
+    "console_url": "https://console.apify.com/view/runs/Hf5jDQAogRQFO5Kvp"
+  },
+  "duration_secs": 135.19,
+  "rows_total": 60,
+  "rows_by_entity": {
+    "comment": 33,
+    "video": 27
+  },
+  "estimated_cost_usd": 0.00856,
+  "estimated_cost_breakdown": {
+    "start": 0.001,
+    "video": 0.00594,
+    "comment": 0.00162
+  },
+  "max_run_cost_usd": 0.25,
+  "charged_cost_usd": 0.00784,
+  "platform_usage_usd": 0.0013757842532859908,
+  "input_hash": "bb987750c9501a02",
+  "input": {
+    "videos": [],
+    "profiles": [],
+    "searches": [
+      "gta 6",
+      "gta 6 gameplay",
+      "gta 6 review",
+      "gta 6 bugs",
+      "gta 6 graphics",
+      "gta 6 performance",
+      "gta 6 price",
+      "gta 6 lucia"
+    ],
+    "hashtags": [
+      "gta6",
+      "gtavi",
+      "gta6gameplay"
+    ],
+    "sounds": [],
+    "locations": [],
+    "userSearches": [],
+    "followersOf": [],
+    "followingOf": [],
+    "feedItems": 0,
+    "maxVideosPerProfile": 0,
+    "includeReplies": false,
+    "maxRepliesPerComment": 0,
+    "includeProducts": false,
+    "outputFormat": "native",
+    "proxyConfiguration": {
+      "useApifyProxy": true
+    },
+    "region": "US",
+    "sortBy": "latest",
+    "postedWithinDays": 7,
+    "searchVariants": 0,
+    "maxItemsPerSearch": 3,
+    "includeComments": true,
+    "maxCommentsPerVideo": 2,
+    "maxItems": 60
+  },
+  "files": [
+    {
+      "key": "raw/project=gta6/source=tiktok/entity=comment/ingest_date=2026-11-30/run_id=Hf5jDQAogRQFO5Kvp/part-0.parquet",
+      "entity": "comment",
+      "rows": 33,
+      "bytes": 17564
+    },
+    {
+      "key": "raw/project=gta6/source=tiktok/entity=video/ingest_date=2026-11-30/run_id=Hf5jDQAogRQFO5Kvp/part-0.parquet",
+      "entity": "video",
+      "rows": 27,
+      "bytes": 34524
+    }
+  ]
+}

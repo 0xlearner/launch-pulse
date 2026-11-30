@@ -88,4 +88,4 @@ def build(
 
 
 def to_bytes(manifest: dict[str, Any]) -> bytes:
-    return json.dumps(manifest, indent=2, default=str).encode()
+    return (json.dumps(manifest, indent=2, default=str) + "\n").encode()
